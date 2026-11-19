@@ -11,6 +11,7 @@ import in.neurodetect.assessment.exception.ApiException;
 import in.neurodetect.assessment.questionbank.InvalidQuestionContentException;
 import in.neurodetect.assessment.questionbank.QuestionBankGateway;
 import in.neurodetect.assessment.questionbank.QuestionContent;
+import in.neurodetect.assessment.questionbank.QuestionOption;
 import in.neurodetect.assessment.routing.AdaptiveRuleEngine;
 import in.neurodetect.assessment.routing.AssessmentRoutingContext;
 import in.neurodetect.assessment.routing.CoverageResult;
@@ -188,8 +189,16 @@ class RoutingCoordinator {
 		QuestionContent content = questionBankGateway.getQuestion(reference, DEFAULT_LANGUAGE);
 		if (!policyQuestion.responseSchema().responseFormat().equals(content.responseFormat())) {
 			throw new InvalidQuestionContentException(
-					"MISSING_RESPONSE_FORMAT",
+					"INVALID_RESPONSE_SCHEMA",
 					"Question Bank response metadata does not match the pinned policy");
+		}
+		var optionCodes = content.options().stream()
+				.map(QuestionOption::code)
+				.collect(Collectors.toUnmodifiableSet());
+		if (!policyQuestion.responseSchema().allowedValues().equals(optionCodes)) {
+			throw new InvalidQuestionContentException(
+					"INVALID_RESPONSE_SCHEMA",
+					"Question Bank response options do not match the pinned policy");
 		}
 		return content;
 	}

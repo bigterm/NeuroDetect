@@ -1,0 +1,6 @@
+server:
+  address: 127.0.0.1
+
+question-bank:
+  service-key: ${QUESTION_BANK_SERVICE_KEY}
+  allow-synthetic-content: true

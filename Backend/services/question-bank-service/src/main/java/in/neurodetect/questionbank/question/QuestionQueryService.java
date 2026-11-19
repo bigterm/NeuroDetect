@@ -116,6 +116,47 @@ public class QuestionQueryService {
 				question.getClinicalReviewStatus());
 	}
 
+	public QuestionContractResponse getAuthorizedVersionedQuestion(
+			String questionnaireCode,
+			int versionNumber,
+			String canonicalQuestionId,
+			String requestedLanguage) {
+		QuestionnaireQueryService.validateCode(questionnaireCode);
+		validateQuestionId(canonicalQuestionId);
+		SupportedLanguage language = SupportedLanguage.fromCode(requestedLanguage);
+		Questionnaire questionnaire = questionnaireQueryService.findQuestionnaire(questionnaireCode);
+		QuestionnaireVersion version = findVersion(questionnaire, versionNumber);
+		if (version.getStatus() != QuestionnaireVersionStatus.PUBLISHED
+				&& version.getStatus() != QuestionnaireVersionStatus.ARCHIVED) {
+			throw new ApiException(
+					"CONTENT_NOT_APPROVED",
+					"The requested questionnaire content is not approved for assessment use.",
+					HttpStatus.CONFLICT);
+		}
+
+		Question question = questionRepository
+				.findByQuestionnaireVersion_IdAndCanonicalQuestionIdAndClinicalReviewStatus(
+						version.getId(),
+						canonicalQuestionId,
+						ClinicalReviewStatus.APPROVED)
+				.orElseThrow(() -> new ApiException(
+						"QUESTION_NOT_FOUND",
+						"The requested approved question was not found in the pinned questionnaire version.",
+						HttpStatus.NOT_FOUND));
+		String text = resolveQuestionText(question, language);
+		return new QuestionContractResponse(
+				questionnaireCode,
+				versionNumber,
+				language.code(),
+				question.getCanonicalQuestionId(),
+				question.getSourceQuestionNumber(),
+				text,
+				question.getResponseFormat(),
+				List.of(),
+				version.getStatus().name(),
+				question.getClinicalReviewStatus());
+	}
+
 	public DevelopmentQuestionPageResponse getDevelopmentPreview(
 			String questionnaireCode,
 			int versionNumber,
@@ -156,6 +197,19 @@ public class QuestionQueryService {
 						"QUESTIONNAIRE_VERSION_NOT_FOUND",
 						"The requested questionnaire version was not found.",
 						HttpStatus.NOT_FOUND));
+	}
+
+	private String resolveQuestionText(Question question, SupportedLanguage language) {
+		if (language.isEnglish()) {
+			return question.getOriginalText();
+		}
+		return localizationRepository
+				.findByQuestion_IdAndLanguageCodeAndReviewStatus(
+						question.getId(),
+						language.code(),
+						LocalizationReviewStatus.APPROVED)
+				.map(QuestionLocalization::getLocalizedText)
+				.orElseThrow(() -> translationUnavailable(language));
 	}
 
 	private void ensurePublished(Questionnaire questionnaire, QuestionnaireVersion version) {

@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile("(local | test) & !production")
+@Profile("(local | test | integration) & !production")
 public class SyntheticRoutingPolicyProvider implements RoutingPolicyProvider {
 
 	public static final String POLICY_ID = "DEV-SYNTHETIC-ADAPTIVE";
@@ -25,6 +25,10 @@ public class SyntheticRoutingPolicyProvider implements RoutingPolicyProvider {
 			"SINGLE_CHOICE",
 			YES_NO,
 			false);
+	private static final ResponseSchema BINARY_OR_NOT_APPLICABLE_SCHEMA = new ResponseSchema(
+			"SINGLE_CHOICE",
+			YES_NO,
+			true);
 
 	private static final Set<PresentingConcern> ASD_CONCERNS = Set.of(
 			PresentingConcern.SOCIAL_COMMUNICATION,
@@ -113,7 +117,7 @@ public class SyntheticRoutingPolicyProvider implements RoutingPolicyProvider {
 				maximumAge,
 				concerns,
 				prerequisites,
-				BINARY_SCHEMA,
+				"DEV-AGE-001".equals(questionId) ? BINARY_OR_NOT_APPLICABLE_SCHEMA : BINARY_SCHEMA,
 				explanationCode);
 	}
 }

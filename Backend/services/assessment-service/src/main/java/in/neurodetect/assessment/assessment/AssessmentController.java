@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import jakarta.validation.Valid;
 
 @RestController
-@Profile("(local | test) & !production")
+@Profile("(local | test | integration) & !production")
 @RequestMapping("/api/v1/assessments")
 public class AssessmentController {
 

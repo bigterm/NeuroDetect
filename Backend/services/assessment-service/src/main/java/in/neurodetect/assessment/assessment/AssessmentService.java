@@ -21,6 +21,7 @@ import in.neurodetect.assessment.questionbank.InvalidQuestionContentException;
 import in.neurodetect.assessment.questionbank.PublishedQuestionnaire;
 import in.neurodetect.assessment.questionbank.QuestionBankGateway;
 import in.neurodetect.assessment.questionbank.QuestionContent;
+import in.neurodetect.assessment.questionbank.QuestionOption;
 import in.neurodetect.assessment.routing.PolicyQuestion;
 import in.neurodetect.assessment.routing.PolicyStatus;
 import in.neurodetect.assessment.routing.QuestionReference;
@@ -503,12 +504,14 @@ public class AssessmentService {
 		return Map.copyOf(policyVersions);
 	}
 
-	private void verifyPolicyMayRun(RoutingPolicy policy) {
+	void verifyPolicyMayRun(RoutingPolicy policy) {
 		boolean developmentProfile = Arrays.stream(environment.getActiveProfiles())
-				.anyMatch(profile -> "local".equals(profile) || "test".equals(profile));
+				.anyMatch(profile -> "local".equals(profile)
+						|| "test".equals(profile)
+						|| "integration".equals(profile));
 		if (policy.status() == PolicyStatus.SYNTHETIC_TEST_ONLY && !developmentProfile) {
 			throw new RoutingPolicyUnavailableException(
-					"Synthetic routing policies are disabled outside local/test profiles");
+					"Synthetic routing policies are disabled outside local/test/integration profiles");
 		}
 	}
 
@@ -536,8 +539,16 @@ public class AssessmentService {
 		QuestionContent content = questionBankGateway.getQuestion(reference, DEFAULT_LANGUAGE);
 		if (!policyQuestion.responseSchema().responseFormat().equals(content.responseFormat())) {
 			throw new InvalidQuestionContentException(
-					"MISSING_RESPONSE_FORMAT",
+					"INVALID_RESPONSE_SCHEMA",
 					"Question Bank response metadata does not match the pinned policy");
+		}
+		Set<String> optionCodes = content.options().stream()
+				.map(QuestionOption::code)
+				.collect(java.util.stream.Collectors.toUnmodifiableSet());
+		if (!policyQuestion.responseSchema().allowedValues().equals(optionCodes)) {
+			throw new InvalidQuestionContentException(
+					"INVALID_RESPONSE_SCHEMA",
+					"Question Bank response options do not match the pinned policy");
 		}
 	}
 

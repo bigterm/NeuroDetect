@@ -1,0 +1,109 @@
+source_question_number,source_document,original_text
+1,ADHD_PARENTS.pdf,"Were problems with attention, overactivity, or acting without thinking present before age 12?"
+2,ADHD_PARENTS.pdf,Have these problems been present for at least 6 months?
+3,ADHD_PARENTS.pdf,Do these problems happen at home?
+4,ADHD_PARENTS.pdf,"Do these problems happen at school, preschool, or during learning activities?"
+5,ADHD_PARENTS.pdf,"Do these problems also happen during outings, sports, religious activities, or social activities?"
+6,ADHD_PARENTS.pdf,Has a teacher or another adult also noticed similar problems?
+7,ADHD_PARENTS.pdf,Do these problems still happen when your child has slept well and is well rested?
+8,ADHD_PARENTS.pdf,Do these problems still happen when your child is calm and with one adult?
+9,ADHD_PARENTS.pdf,"If needed, have hearing and vision problems been checked?"
+10,ADHD_PARENTS.pdf,"Does anyone in the family have ADHD, autism, anxiety, depression, or a condition that affects talking, learning, behaviour, or development?"
+11,ADHD_PARENTS.pdf,Does your child often miss details or make simple mistakes because their attention moves away from the task?
+12,ADHD_PARENTS.pdf,"Does your child have trouble keeping attention on play, schoolwork, conversation, or daily tasks long enough to finish?"
+13,ADHD_PARENTS.pdf,"When you speak directly to your child, do they often seem not to hear or understand what you just said?"
+14,ADHD_PARENTS.pdf,Does your child start a task but lose track of the steps or leave it unfinished unless reminded?
+15,ADHD_PARENTS.pdf,"Does your child have trouble planning what to do first, keeping things organized, or using time well?"
+16,ADHD_PARENTS.pdf,"Does your child avoid or delay work that needs attention for a long time, even when they know how to do it?"
+17,ADHD_PARENTS.pdf,"Does your child often lose or misplace things needed for school, play, or daily routines?"
+18,ADHD_PARENTS.pdf,"Is your child easily distracted by sounds, movement, things nearby, or thoughts that are not related to the task?"
+19,ADHD_PARENTS.pdf,"Does your child forget instructions, daily responsibilities, or planned activities more than other children the same age?"
+20,ADHD_PARENTS.pdf,"Does your child often move their hands, feet, or body, or keep touching things when they are expected to sit fairly still?"
+21,ADHD_PARENTS.pdf,Does your child get up or leave their place when they are expected to stay seated or stay in one place?
+22,ADHD_PARENTS.pdf,"Does your child run, climb, or move around when it is unsafe or when the situation needs them to stay calm?"
+23,ADHD_PARENTS.pdf,Does your child have trouble playing or doing quiet activities quietly?
+24,ADHD_PARENTS.pdf,Does your child seem to need to keep moving and seem much more active than other children in many everyday situations?
+25,ADHD_PARENTS.pdf,Does your child talk much more than the situation needs and find it hard to stop?
+26,ADHD_PARENTS.pdf,"Does your child answer, act, or start before a question, instruction, or turn is finished?"
+27,ADHD_PARENTS.pdf,"Does your child find it hard to wait for their turn in conversations, games, lines, or shared activities?"
+28,ADHD_PARENTS.pdf,"Does your child interrupt, take over, or enter other people's activities without waiting for the right time?"
+29,ADHD_PARENTS.pdf,Does your child need repeated reminders for routines they already know?
+30,ADHD_PARENTS.pdf,"Does your child often think a task will take only a short time and then end up late, rushed, or unfinished?"
+31,ADHD_PARENTS.pdf,"When a task has several steps, does your child have trouble deciding what to do first?"
+32,ADHD_PARENTS.pdf,"During a multi-step task, does your child lose track of the main goal?"
+33,ADHD_PARENTS.pdf,Does your child start many activities but finish only a few?
+34,ADHD_PARENTS.pdf,"After a short interruption, does your child have trouble getting back to the task?"
+35,ADHD_PARENTS.pdf,Does your child need much more adult supervision than expected to finish everyday responsibilities?
+36,ADHD_PARENTS.pdf,Does your child forget information needed for the next step within a few seconds or minutes?
+37,ADHD_PARENTS.pdf,"Does your child have trouble keeping school items, belongings, or personal space organized?"
+38,ADHD_PARENTS.pdf,Does your child put off starting tasks they do not enjoy until there is strong pressure to begin?
+39,ADHD_PARENTS.pdf,Does your child have trouble stopping a very enjoyable activity even when they know they need to move on?
+40,ADHD_PARENTS.pdf,"Does your child perform very well sometimes and much worse at other times, even when they know the material?"
+41,ADHD_PARENTS.pdf,Can a small problem make your child suddenly very upset or angry before they have time to stop and think?
+42,ADHD_PARENTS.pdf,"Does your child become impatient very quickly when waiting, bored, or asked to slow down?"
+43,ADHD_PARENTS.pdf,Does your child say or do things in the moment and regret them soon afterward?
+44,ADHD_PARENTS.pdf,Does your child take longer than other children the same age to calm down after becoming excited or upset?
+45,ADHD_PARENTS.pdf,"Do your child's mood changes often happen right after frustration, excitement, boredom, or another immediate event?"
+46,ADHD_PARENTS.pdf,Does your child get very upset or confused when several instructions or demands are given at the same time?
+47,ADHD_PARENTS.pdf,"Does your child get very frustrated with work that takes effort, even when they understand what to do?"
+48,ADHD_PARENTS.pdf,Does your child react before checking whether something is safe or appropriate?
+49,ADHD_PARENTS.pdf,"When your child really wants something, do they have trouble stopping to think about what may happen next?"
+50,ADHD_PARENTS.pdf,"Do emotional outbursts usually improve once the waiting, frustration, or task demand is over?"
+51,ADHD_PARENTS.pdf,Do attention or overactivity problems make learning or school performance worse?
+52,ADHD_PARENTS.pdf,Do problems finishing tasks cause conflict around homework or daily routines?
+53,ADHD_PARENTS.pdf,Do acting without thinking or being very active make classroom participation harder?
+54,ADHD_PARENTS.pdf,Do these behaviours cause problems with friendships or being accepted by other children?
+55,ADHD_PARENTS.pdf,"Do these difficulties make it hard for your child to take part in sports, clubs, religious activities, outings, or other group activities?"
+56,ADHD_PARENTS.pdf,Does your child need more supervision than other children the same age for ordinary daily tasks?
+57,ADHD_PARENTS.pdf,"Do forgetfulness or poor organization often cause lost items, delays, or missed responsibilities?"
+58,ADHD_PARENTS.pdf,Does acting without thinking create a real safety risk?
+59,ADHD_PARENTS.pdf,Do these difficulties cause a lot of stress or upset for your child?
+60,ADHD_PARENTS.pdf,"Do these difficulties cause a lot of stress, conflict, or extra work for the family?"
+61,ADHD_PARENTS.pdf,Is your child much more active than other children of a similar age in many situations?
+62,ADHD_PARENTS.pdf,Does your child move from one activity to another so quickly that it is hard to keep play going for a useful amount of time?
+63,ADHD_PARENTS.pdf,"Is it hard to keep your child safe because they suddenly run, climb, or grab things?"
+64,ADHD_PARENTS.pdf,"After a simple request, does your child often act right away without pausing?"
+65,ADHD_PARENTS.pdf,"Even during an enjoyable activity, is your child's attention much shorter than that of other children the same age?"
+66,ADHD_PARENTS.pdf,Does your child need repeated physical or verbal reminders for simple daily routines?
+67,ADHD_PARENTS.pdf,"Do these difficulties still happen when your child has slept well, eaten, and is in a fairly calm place?"
+68,ADHD_PARENTS.pdf,Do these behaviours cause clearly more problems in daily life than you would expect for another child of the same age?
+69,ADHD_PARENTS.pdf,"During stories, meals, or group activities, does your child leave or switch activities much more often than other children?"
+70,ADHD_PARENTS.pdf,Does your child often grab materials or enter another child's play without waiting?
+71,ADHD_PARENTS.pdf,Does your child need much more reminding than other children to follow one- or two-step routines?
+72,ADHD_PARENTS.pdf,"Even with adult help, does your child find it very hard to wait a short time for a turn?"
+73,ADHD_PARENTS.pdf,Do overactivity or acting without thinking make preschool learning or play with other children harder?
+74,ADHD_PARENTS.pdf,Do different caregivers notice that your child's behaviour is clearly different from that of other children the same age?
+75,ADHD_PARENTS.pdf,"Can your child focus much better only when an activity is new, fast, exciting, or gives an immediate reward?"
+76,ADHD_PARENTS.pdf,Do the behaviours continue even when your child has slept well and understands the instructions?
+77,ADHD_PARENTS.pdf,"Does your child often forget homework, books, messages, or other routine school items?"
+78,ADHD_PARENTS.pdf,Does your child need much more adult help than classmates to start and finish schoolwork?
+79,ADHD_PARENTS.pdf,Does your child lose track of classroom instructions that have several steps?
+80,ADHD_PARENTS.pdf,"Because attention drifts, is your child's work much slower or less consistent than their knowledge would suggest?"
+81,ADHD_PARENTS.pdf,"Is your child often corrected for talking, leaving their place, interrupting, or touching other people's materials?"
+82,ADHD_PARENTS.pdf,"Are friendship problems often related to impatience, interrupting, rough behaviour, or not waiting for turns?"
+83,ADHD_PARENTS.pdf,"Does your child's room, school bag, or desk quickly become messy again after an adult helps organize it?"
+84,ADHD_PARENTS.pdf,"Does your child do much better when one adult stays close, gives short instructions, and gives quick feedback?"
+85,ADHD_PARENTS.pdf,Does your child often underestimate time and miss deadlines or appointments?
+86,ADHD_PARENTS.pdf,Does your child put off long assignments until the last moment even when they planned to start earlier?
+87,ADHD_PARENTS.pdf,"Does your child have trouble taking notes, following long discussions, or reading without losing their place?"
+88,ADHD_PARENTS.pdf,"Does your child forget materials, messages, chores, or plans unless they use alarms, lists, or reminders?"
+89,ADHD_PARENTS.pdf,"Do quick decisions made without thinking cause problems with friends, money, online activity, travel, or safety?"
+90,ADHD_PARENTS.pdf,Does your child feel restless inside even when they are able to stay seated?
+91,ADHD_PARENTS.pdf,"Does your child seem capable of better schoolwork than their organization, consistency, and task completion show?"
+92,ADHD_PARENTS.pdf,"Do these difficulties happen in more than one place, such as school, home, and social situations?"
+93,ADHD_PARENTS.pdf,Could strong anxiety or worry be making it hard for your child to concentrate?
+94,ADHD_PARENTS.pdf,"Could low mood, loss of interest, or strong irritability be affecting your child's attention or behaviour?"
+95,ADHD_PARENTS.pdf,Did the attention or behaviour problems start around the same time as a major stressful or traumatic event?
+96,ADHD_PARENTS.pdf,"Could too little sleep, insomnia, loud snoring, or breathing problems during sleep be affecting attention or behaviour?"
+97,ADHD_PARENTS.pdf,"Could a difficulty with talking, learning, understanding, or overall development make your child look inattentive during hard tasks?"
+98,ADHD_PARENTS.pdf,"Could autism-related social differences, need for routines, strong interests, or sensory differences explain some of these behaviours?"
+99,ADHD_PARENTS.pdf,Could hearing or vision problems be affecting attention or behaviour?
+100,ADHD_PARENTS.pdf,"Could seizures, another medical problem, or a medicine be affecting attention or activity level?"
+101,ADHD_PARENTS.pdf,Does your child have tics or possible Tourette symptoms?
+102,ADHD_PARENTS.pdf,Does your child often refuse requests or argue in a way that seems to be more than simply acting without thinking?
+103,ADHD_PARENTS.pdf,"Are there serious behaviour concerns such as aggression, major rule-breaking, stealing, or cruelty?"
+104,ADHD_PARENTS.pdf,"For older children, could caffeine, energy drinks, substances, or other stimulants be affecting the behaviour?"
+105,ADHD_PARENTS.pdf,"Do the problems happen only with one person, in one classroom, or in one very specific situation?"
+106,ADHD_PARENTS.pdf,"Do the problems become much worse only during periods of major stress, anxiety, or low mood?"
+107,ADHD_PARENTS.pdf,Does any current medicine clearly change your child's attention or activity level?
+108,ADHD_PARENTS.pdf,Do you think there is another reason that explains your child's behaviour better?

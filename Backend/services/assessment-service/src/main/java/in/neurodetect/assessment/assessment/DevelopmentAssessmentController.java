@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@Profile("(local | test) & !production")
+@Profile("(local | test | integration) & !production")
 @RequestMapping("/api/v1/dev/assessments")
 public class DevelopmentAssessmentController {
 

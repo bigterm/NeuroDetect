@@ -2,6 +2,8 @@ package in.neurodetect.assessment.assessment;
 
 import java.util.List;
 
+import in.neurodetect.assessment.questionbank.QuestionOption;
+
 public record QuestionResponse(
 		String questionId,
 		String questionnaireCode,
@@ -9,6 +11,6 @@ public record QuestionResponse(
 		String language,
 		String text,
 		String responseFormat,
-		List<String> options,
+		List<QuestionOption> options,
 		String contentStatus) {
 }

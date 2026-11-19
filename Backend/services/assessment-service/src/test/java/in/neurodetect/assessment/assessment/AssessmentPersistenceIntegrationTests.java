@@ -6,6 +6,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import in.neurodetect.assessment.exception.ApiException;
@@ -173,6 +178,103 @@ class AssessmentPersistenceIntegrationTests extends PostgreSqlIntegrationTest {
 	}
 
 	@Test
+	void concurrentAnswerSubmissionsAllowExactlyOneStateTransition() throws Exception {
+		StartAssessmentResponse started = start();
+		RoutingOutcomeResponse current = saveSocialIntake(started);
+		CountDownLatch startGate = new CountDownLatch(1);
+		ExecutorService executor = Executors.newFixedThreadPool(2);
+		try {
+			Future<String> first = executor.submit(() -> submitConcurrently(
+					startGate,
+					current,
+					"YES",
+					"concurrent-answer-one"));
+			Future<String> second = executor.submit(() -> submitConcurrently(
+					startGate,
+					current,
+					"NO",
+					"concurrent-answer-two"));
+			startGate.countDown();
+
+			assertThat(List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)))
+					.containsExactlyInAnyOrder("SUCCESS", "ASSESSMENT_VERSION_CONFLICT");
+			assertThat(responseRepository.countByAssessmentIdAndRecordStatus(
+					started.assessmentId(), ResponseRecordStatus.ACTIVE)).isOne();
+		}
+		finally {
+			executor.shutdownNow();
+		}
+	}
+
+	@Test
+	void unresolvedResponseIsPersistedAndRequestsClarification() {
+		StartAssessmentResponse started = start();
+		RoutingOutcomeResponse current = saveSocialIntake(started);
+
+		AnswerSubmissionResponse unresolved = assessmentService.submitAnswer(
+				started.assessmentId(),
+				new AnswerSubmissionRequest(
+						current.question().questionId(),
+						current.question().questionnaireCode(),
+						current.question().questionnaireVersion(),
+						AnswerStatus.UNRESOLVED,
+						null,
+						"Caregiver could not confirm this synthetic item",
+						AnswerSource.CAREGIVER_TYPED,
+						"unresolved-persistence",
+						current.assessmentVersion()));
+
+		assertThat(unresolved.routingOutcome().decision()).isEqualTo(DecisionType.CLARIFICATION_REQUIRED);
+		assertThat(unresolved.routingOutcome().question().questionId()).isEqualTo(current.question().questionId());
+		assertThat(responseRepository.findByAssessmentIdOrderByAnsweredAtAscRevisionNumberAsc(started.assessmentId()))
+				.singleElement()
+				.satisfies(response -> {
+					assertThat(response.getAnswerStatus()).isEqualTo(AnswerStatus.UNRESOLVED);
+					assertThat(response.getNormalizedAnswer()).isNull();
+				});
+	}
+
+	@Test
+	void explicitlyAllowedNotApplicableResponseIsPersisted() {
+		StartAssessmentResponse started = start();
+		RoutingOutcomeResponse current = assessmentService.saveIntake(
+				started.assessmentId(),
+				new IntakeRequest(
+						84,
+						"Pune",
+						36,
+						Set.of(PresentingConcern.SOCIAL_COMMUNICATION),
+						started.assessmentVersion()));
+		AtomicInteger sequence = new AtomicInteger();
+		while (!"DEV-AGE-001".equals(current.question().questionId())) {
+			current = answer(
+					current,
+					"NO",
+					"reach-age-question-" + sequence.incrementAndGet())
+					.routingOutcome();
+		}
+
+		AnswerSubmissionResponse notApplicable = assessmentService.submitAnswer(
+				started.assessmentId(),
+				new AnswerSubmissionRequest(
+						current.question().questionId(),
+						current.question().questionnaireCode(),
+						current.question().questionnaireVersion(),
+						AnswerStatus.NOT_APPLICABLE,
+						null,
+						null,
+						AnswerSource.CAREGIVER_SELECTED,
+						"not-applicable-persistence",
+						current.assessmentVersion()));
+
+		assertThat(responseRepository.findByAssessmentIdOrderByAnsweredAtAscRevisionNumberAsc(started.assessmentId()))
+				.anySatisfy(response -> {
+					assertThat(response.getQuestionId()).isEqualTo("DEV-AGE-001");
+					assertThat(response.getAnswerStatus()).isEqualTo(AnswerStatus.NOT_APPLICABLE);
+				});
+	}
+
+	@Test
 	void skipRemainsDistinctAndProducesInsufficientInformation() {
 		StartAssessmentResponse started = start();
 		RoutingOutcomeResponse current = saveSocialIntake(started);
@@ -245,6 +347,115 @@ class AssessmentPersistenceIntegrationTests extends PostgreSqlIntegrationTest {
 	}
 
 	@Test
+	void databaseAllowsNormalConcernPinAndIntakeChangesBeforeSubmission() {
+		StartAssessmentResponse started = start();
+		UUID assessmentId = started.assessmentId();
+
+		assertThat(jdbcTemplate.update(
+				"update assessments set age_months = 72, district = 'Test district' where id = ?",
+				assessmentId)).isOne();
+		assertThat(jdbcTemplate.update(
+				"insert into assessment_presenting_concerns (assessment_id, concern) values (?, 'SOCIAL_COMMUNICATION')",
+				assessmentId)).isOne();
+		assertThat(jdbcTemplate.update(
+				"update assessment_presenting_concerns set concern = 'PEER_INTERACTION' where assessment_id = ?",
+				assessmentId)).isOne();
+		assertThat(jdbcTemplate.update(
+				"delete from assessment_presenting_concerns where assessment_id = ?",
+				assessmentId)).isOne();
+
+		assertThat(jdbcTemplate.update("""
+				delete from assessment_questionnaire_versions
+				where assessment_id = ? and questionnaire_code = 'DEV_COMMON_FIXTURE'
+				""", assessmentId)).isOne();
+		assertThat(jdbcTemplate.update("""
+				insert into assessment_questionnaire_versions (
+				    assessment_id, questionnaire_code, questionnaire_version)
+				values (?, 'DEV_COMMON_FIXTURE', 1)
+				""", assessmentId)).isOne();
+		assertThat(jdbcTemplate.update("""
+				update assessment_questionnaire_versions
+				set questionnaire_version = 2
+				where assessment_id = ? and questionnaire_code = 'DEV_COMMON_FIXTURE'
+				""", assessmentId)).isOne();
+	}
+
+	@Test
+	void databaseRejectsAllRelevantInsertUpdateAndDeletePathsAfterSubmission() {
+		StartAssessmentResponse started = start();
+		RoutingOutcomeResponse outcome = completeSocialAssessment(started);
+		SubmissionResponse submitted = assessmentService.submitAssessment(
+				started.assessmentId(),
+				new SubmitAssessmentRequest("immutability-submit", outcome.assessmentVersion()));
+		UUID assessmentId = started.assessmentId();
+		UUID responseId = jdbcTemplate.queryForObject(
+				"select id from assessment_responses where assessment_id = ? order by answered_at limit 1",
+				UUID.class,
+				assessmentId);
+
+		assertDatabaseRejects(
+				"insert into assessment_presenting_concerns (assessment_id, concern) values (?, 'PEER_INTERACTION')",
+				assessmentId);
+		assertDatabaseRejects(
+				"update assessment_presenting_concerns set concern = 'PEER_INTERACTION' where assessment_id = ?",
+				assessmentId);
+		assertDatabaseRejects(
+				"delete from assessment_presenting_concerns where assessment_id = ?",
+				assessmentId);
+
+		assertDatabaseRejects("""
+				insert into assessment_questionnaire_versions (
+				    assessment_id, questionnaire_code, questionnaire_version)
+				values (?, 'DEV_EXTRA_FIXTURE', 1)
+				""", assessmentId);
+		assertDatabaseRejects("""
+				update assessment_questionnaire_versions
+				set questionnaire_version = questionnaire_version + 1
+				where assessment_id = ? and questionnaire_code = 'DEV_COMMON_FIXTURE'
+				""", assessmentId);
+		assertDatabaseRejects("""
+				delete from assessment_questionnaire_versions
+				where assessment_id = ? and questionnaire_code = 'DEV_COMMON_FIXTURE'
+				""", assessmentId);
+
+		assertDatabaseRejects(
+				"update assessment_responses set original_response_text = 'changed' where id = ?",
+				responseId);
+		assertDatabaseRejects("delete from assessment_responses where id = ?", responseId);
+		assertDatabaseRejects("""
+				insert into assessment_responses (
+				    id, answer_id, assessment_id, question_id, questionnaire_code,
+				    questionnaire_version, answer_status, normalized_answer,
+				    answer_source, record_status, idempotency_key, answered_at, revision_number)
+				select ?, ?, assessment_id, question_id, questionnaire_code,
+				       questionnaire_version, 'UNRESOLVED', null,
+				       answer_source, 'SUPERSEDED', ?, current_timestamp, revision_number + 100
+				from assessment_responses where id = ?
+				""", UUID.randomUUID(), UUID.randomUUID(), "late-response-" + UUID.randomUUID(), responseId);
+
+		assertDatabaseRejects("update assessments set age_months = 84 where id = ?", assessmentId);
+		assertDatabaseRejects("delete from assessments where id = ?", assessmentId);
+		assertDatabaseRejects("""
+				insert into assessment_state_history (
+				    id, assessment_id, transition_sequence, from_status, to_status, reason_code, changed_at)
+				select ?, ?, max(transition_sequence) + 1, 'SUBMITTED', 'PAUSED', 'LATE_MUTATION', current_timestamp
+				from assessment_state_history where assessment_id = ?
+				""", UUID.randomUUID(), assessmentId, assessmentId);
+
+		assertDatabaseRejects(
+				"update assessment_snapshots set snapshot_payload = '{}' where id = ?",
+				submitted.snapshotId());
+		assertDatabaseRejects(
+				"delete from assessment_snapshots where id = ?",
+				submitted.snapshotId());
+		assertDatabaseRejects("""
+				insert into assessment_snapshots (
+				    id, assessment_id, snapshot_payload, snapshot_sha256, created_at)
+				values (?, ?, '{}', ?, current_timestamp)
+				""", UUID.randomUUID(), assessmentId, "0".repeat(64));
+	}
+
+	@Test
 	void staleAssessmentVersionIsRejected() {
 		StartAssessmentResponse started = start();
 		RoutingOutcomeResponse current = saveSocialIntake(started);
@@ -306,5 +517,27 @@ class AssessmentPersistenceIntegrationTests extends PostgreSqlIntegrationTest {
 		}
 		assertThat(current.decision()).isEqualTo(DecisionType.ASSESSMENT_COMPLETED);
 		return current;
+	}
+
+	private void assertDatabaseRejects(String sql, Object... arguments) {
+		assertThatThrownBy(() -> jdbcTemplate.update(sql, arguments))
+				.isInstanceOf(DataAccessException.class);
+	}
+
+	private String submitConcurrently(
+			CountDownLatch startGate,
+			RoutingOutcomeResponse current,
+			String value,
+			String idempotencyKey) throws InterruptedException {
+		startGate.await(5, TimeUnit.SECONDS);
+		try {
+			assessmentService.submitAnswer(
+					current.assessmentId(),
+					answerRequest(current, value, idempotencyKey));
+			return "SUCCESS";
+		}
+		catch (ApiException exception) {
+			return exception.getCode();
+		}
 	}
 }

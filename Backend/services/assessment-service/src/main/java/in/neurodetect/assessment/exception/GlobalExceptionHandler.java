@@ -67,7 +67,7 @@ public class GlobalExceptionHandler {
 			HttpServletRequest request) {
 		return response(
 				HttpStatus.SERVICE_UNAVAILABLE,
-				"QUESTION_BANK_UNAVAILABLE",
+				exception.getErrorCode(),
 				"Question Bank is temporarily unavailable.",
 				request);
 	}
@@ -76,9 +76,13 @@ public class GlobalExceptionHandler {
 	ResponseEntity<ApiError> handleInvalidQuestionContent(
 			InvalidQuestionContentException exception,
 			HttpServletRequest request) {
-		HttpStatus status = "QUESTION_NOT_FOUND".equals(exception.getErrorCode())
-				? HttpStatus.NOT_FOUND
-				: HttpStatus.CONFLICT;
+		HttpStatus status = switch (exception.getErrorCode()) {
+			case "QUESTION_NOT_FOUND", "QUESTIONNAIRE_VERSION_NOT_FOUND", "TRANSLATION_UNAVAILABLE" ->
+					HttpStatus.NOT_FOUND;
+			case "MALFORMED_QUESTION_BANK_RESPONSE", "INVALID_QUESTION_BANK_RESPONSE" ->
+					HttpStatus.BAD_GATEWAY;
+			default -> HttpStatus.CONFLICT;
+		};
 		return response(status, exception.getErrorCode(), exception.getMessage(), request);
 	}
 

@@ -1,6 +1,7 @@
 package in.neurodetect.questionbank.question;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import in.neurodetect.questionbank.questionnaire.QuestionnaireVersionStatus;
@@ -20,6 +21,11 @@ public interface QuestionRepository extends JpaRepository<Question, UUID> {
 	Page<Question> findByQuestionnaireVersion_Id(UUID questionnaireVersionId, Pageable pageable);
 
 	List<Question> findByQuestionnaireVersion_IdOrderByDisplayOrder(UUID questionnaireVersionId);
+
+	Optional<Question> findByQuestionnaireVersion_IdAndCanonicalQuestionIdAndClinicalReviewStatus(
+			UUID questionnaireVersionId,
+			String canonicalQuestionId,
+			ClinicalReviewStatus clinicalReviewStatus);
 
 	long countByQuestionnaireVersion_Id(UUID questionnaireVersionId);
 

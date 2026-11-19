@@ -16,6 +16,8 @@ question-bank:
   base-url: ${QUESTION_BANK_BASE_URL:http://localhost:8081}
   connect-timeout: ${QUESTION_BANK_CONNECT_TIMEOUT:2s}
   read-timeout: ${QUESTION_BANK_READ_TIMEOUT:3s}
+  service-key: ${QUESTION_BANK_SERVICE_KEY:}
+  allow-synthetic-content: false
 
 server:
   port: 8082

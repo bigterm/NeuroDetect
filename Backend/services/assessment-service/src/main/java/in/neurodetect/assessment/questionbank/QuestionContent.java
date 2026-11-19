@@ -9,6 +9,10 @@ public record QuestionContent(
 		String language,
 		String text,
 		String responseFormat,
-		List<String> options,
+		List<QuestionOption> options,
 		String contentStatus) {
+
+	public QuestionContent {
+		options = options == null ? List.of() : List.copyOf(options);
+	}
 }

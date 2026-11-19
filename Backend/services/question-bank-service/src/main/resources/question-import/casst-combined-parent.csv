@@ -1,0 +1,61 @@
+source_question_number,source_document,original_text
+1,ASD_ADHD_COMBINED.pdf,"Even when calm and paying attention, does your child have long-lasting difficulty with back-and-forth social interaction?"
+2,ASD_ADHD_COMBINED.pdf,"Does your child have trouble using eye contact, gestures, and facial expressions together while interacting?"
+3,ASD_ADHD_COMBINED.pdf,Does your child have long-lasting difficulty making or keeping friendships that would be expected for their age?
+4,ASD_ADHD_COMBINED.pdf,"Does your child show repeated movements, repeated speech, or repeated ways of using objects?"
+5,ASD_ADHD_COMBINED.pdf,"Does your child strongly need routines, sameness, or things to happen in a predictable way?"
+6,ASD_ADHD_COMBINED.pdf,Does your child have interests that are much stronger or narrower than expected for their age?
+7,ASD_ADHD_COMBINED.pdf,Does your child have very strong sensory sensitivities or strongly seek certain sensations?
+8,ASD_ADHD_COMBINED.pdf,"Were social differences present early, before schoolwork and daily demands became more difficult?"
+9,ASD_ADHD_COMBINED.pdf,Does your child often miss details or make avoidable mistakes because attention wanders?
+10,ASD_ADHD_COMBINED.pdf,Does your child have trouble keeping attention long enough to finish ordinary tasks?
+11,ASD_ADHD_COMBINED.pdf,Does your child often lose track of instructions that have several steps?
+12,ASD_ADHD_COMBINED.pdf,"Does your child often have trouble organizing time, materials, or the steps of a task?"
+13,ASD_ADHD_COMBINED.pdf,"Is your child easily distracted by sounds, movement, things around them, or unrelated thoughts?"
+14,ASD_ADHD_COMBINED.pdf,Is your child more forgetful in daily routines than other children of the same age?
+15,ASD_ADHD_COMBINED.pdf,Is your child much more fidgety or restless than expected for their age?
+16,ASD_ADHD_COMBINED.pdf,Does your child leave their place or move around when they are expected to stay put?
+17,ASD_ADHD_COMBINED.pdf,"Does your child often talk, act, or answer before waiting for the right moment?"
+18,ASD_ADHD_COMBINED.pdf,Does your child find it very hard to wait and often interrupt or enter other people's activities?
+19,ASD_ADHD_COMBINED.pdf,"Do the attention or activity problems happen in more than one place, such as home and school?"
+20,ASD_ADHD_COMBINED.pdf,Do the attention or activity problems clearly cause difficulties in daily life?
+21,ASD_ADHD_COMBINED.pdf,"When your child seems not to listen, are they distracted, not noticing that someone is trying to get their attention, or both?"
+22,ASD_ADHD_COMBINED.pdf,"When your child interrupts, is it because they act before thinking, because they do not notice whose turn it is to talk, or both?"
+23,ASD_ADHD_COMBINED.pdf,"When your child leaves a group activity, are they bored or distracted, confused or upset by the social situation, or both?"
+24,ASD_ADHD_COMBINED.pdf,"When your child moves a lot, is the movement changing and restless, repeated in the same way, or both?"
+25,ASD_ADHD_COMBINED.pdf,"When your child has trouble changing activities, is it because they want things to stay the same, because they lose track of what to do next, or both?"
+26,ASD_ADHD_COMBINED.pdf,"When your child gets very focused on something, is it usually the same special interest for a long time, just something fun right now, or both?"
+27,ASD_ADHD_COMBINED.pdf,"When your child has problems with other children, is it mainly because they misunderstand the social situation, because they interrupt or act without thinking, or both?"
+28,ASD_ADHD_COMBINED.pdf,"When your child has a strong outburst, does it usually happen after an unexpected change or too much noise, touch, or light; after waiting or frustration; or both?"
+29,ASD_ADHD_COMBINED.pdf,"When your child avoids schoolwork, is it mainly because keeping attention is hard, because the task or change feels upsetting or confusing, or both?"
+30,ASD_ADHD_COMBINED.pdf,"When a daily routine goes wrong, is your child upset because the routine changed, because they cannot organize the steps, or both?"
+31,ASD_ADHD_COMBINED.pdf,"In a noisy or busy place, if things become quieter, does your child's attention improve a lot, a little, or not at all?"
+32,ASD_ADHD_COMBINED.pdf,"When your child asks the same question again and again, is it to feel sure or calm, because they forgot the answer, or both?"
+33,ASD_ADHD_COMBINED.pdf,"When your child looks less at people, do they still connect in other ways, are they distracted, or do they usually pay less attention to people?"
+34,ASD_ADHD_COMBINED.pdf,"When your child does something unsafe, is it mainly a sudden action without thinking, not understanding the danger, or both?"
+35,ASD_ADHD_COMBINED.pdf,"When schoolwork is poor, is the main reason poor attention or organization, difficulty understanding what is said or meant, a learning problem, or more than one of these?"
+36,ASD_ADHD_COMBINED.pdf,"When your child is very interested and paying attention, do difficulties with talking and interacting with people still remain?"
+37,ASD_ADHD_COMBINED.pdf,"When the environment is quiet, structured, and has fewer distractions, do attention problems improve while social differences remain?"
+38,ASD_ADHD_COMBINED.pdf,"When routines are predictable but a task needs attention for a long time, do attention problems still remain?"
+39,ASD_ADHD_COMBINED.pdf,Did differences in social interaction appear before clear attention or overactivity problems?
+40,ASD_ADHD_COMBINED.pdf,"Did attention or overactivity problems become clear only after school demands increased, while early social development had seemed usual?"
+41,ASD_ADHD_COMBINED.pdf,"Do social difficulties remain even when your child is calm, focused, and not overactive?"
+42,ASD_ADHD_COMBINED.pdf,Do attention or activity problems continue even when routines are familiar and predictable?
+43,ASD_ADHD_COMBINED.pdf,Does having both social difficulty and acting without thinking cause more friendship problems than either one alone?
+44,ASD_ADHD_COMBINED.pdf,"Does too much noise, light, touch, movement, or other sensory input make attention or activity control worse?"
+45,ASD_ADHD_COMBINED.pdf,Do very strong interests or routines make it hard for your child to shift attention to something they need to do?
+46,ASD_ADHD_COMBINED.pdf,Does acting without thinking make repeated or very fixed behaviour harder for other people to manage?
+47,ASD_ADHD_COMBINED.pdf,"After poor sleep, do attention and activity problems become worse while the main social differences stay about the same?"
+48,ASD_ADHD_COMBINED.pdf,"When attention or overactivity improves, do the main social difficulties still remain?"
+49,ASD_ADHD_COMBINED.pdf,"Even when routines are predictable, does your child still show clear problems with attention or acting without thinking?"
+50,ASD_ADHD_COMBINED.pdf,"Does the combined pattern cause major problems at home, school, and with other children?"
+51,ASD_ADHD_COMBINED.pdf,"Were differences in talking, interacting, or connecting with people noticed before age 3-4?"
+52,ASD_ADHD_COMBINED.pdf,"Were repeated behaviours, sensory differences, or a strong need for routines noticed before school demands became harder?"
+53,ASD_ADHD_COMBINED.pdf,"Were clear problems with attention, overactivity, or acting without thinking present before age 12?"
+54,ASD_ADHD_COMBINED.pdf,"Do ADHD-like behaviours happen in two or more places, such as home and school?"
+55,ASD_ADHD_COMBINED.pdf,"Do social differences still appear when your child is calm, focused, and with one person?"
+56,ASD_ADHD_COMBINED.pdf,"Do attention or overactivity problems improve a lot when there is clear structure, fewer distractions, or quick feedback?"
+57,ASD_ADHD_COMBINED.pdf,"If ADHD medicine has been tried, did attention or activity improve while social difficulties stayed the same?"
+58,ASD_ADHD_COMBINED.pdf,Do sleep problems make attention or overactivity much worse?
+59,ASD_ADHD_COMBINED.pdf,"If needed, have hearing, language, or learning problems been checked?"
+60,ASD_ADHD_COMBINED.pdf,Do you feel your child has two different kinds of difficulties rather than one problem explaining everything?

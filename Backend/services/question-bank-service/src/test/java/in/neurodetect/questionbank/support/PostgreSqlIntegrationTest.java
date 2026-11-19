@@ -22,6 +22,7 @@ public abstract class PostgreSqlIntegrationTest {
 		registry.add("spring.datasource.password", () -> environmentOrDefault(
 				"QUESTION_BANK_TEST_DB_PASSWORD",
 				""));
+		registry.add("question-bank.service-key", () -> "test-service-key");
 	}
 
 	private static String environmentOrDefault(String name, String fallback) {

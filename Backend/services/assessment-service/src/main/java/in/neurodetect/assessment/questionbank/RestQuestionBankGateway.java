@@ -1,30 +1,53 @@
 package in.neurodetect.assessment.questionbank;
 
 import java.net.http.HttpClient;
+import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
+import in.neurodetect.assessment.exception.CorrelationIdFilter;
 import in.neurodetect.assessment.routing.QuestionReference;
+import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
-@Profile("production | (!local & !test)")
+@Profile("integration | production | (!local & !test & !integration)")
 public class RestQuestionBankGateway implements QuestionBankGateway {
 
-	private final RestClient restClient;
+	private static final String SERVICE_KEY_HEADER = "X-NeuroDetect-Service-Key";
+	private static final Set<String> PRESERVED_UPSTREAM_CODES = Set.of(
+			"QUESTION_NOT_FOUND",
+			"QUESTIONNAIRE_VERSION_NOT_FOUND",
+			"TRANSLATION_UNAVAILABLE",
+			"CONTENT_NOT_APPROVED");
 
+	private final RestClient restClient;
+	private final String serviceKey;
+	private final boolean allowSyntheticContent;
+	private final ObjectMapper objectMapper;
+
+	@Autowired
 	public RestQuestionBankGateway(
 			@Value("${question-bank.base-url}") String baseUrl,
 			@Value("${question-bank.connect-timeout}") Duration connectTimeout,
-			@Value("${question-bank.read-timeout}") Duration readTimeout) {
+			@Value("${question-bank.read-timeout}") Duration readTimeout,
+			@Value("${question-bank.service-key:}") String serviceKey,
+			@Value("${question-bank.allow-synthetic-content:false}") boolean allowSyntheticContent,
+			ObjectMapper objectMapper) {
 		HttpClient httpClient = HttpClient.newBuilder()
 				.connectTimeout(connectTimeout)
 				.build();
@@ -34,43 +57,60 @@ public class RestQuestionBankGateway implements QuestionBankGateway {
 				.baseUrl(baseUrl)
 				.requestFactory(requestFactory)
 				.build();
+		this.serviceKey = serviceKey == null ? "" : serviceKey;
+		this.allowSyntheticContent = allowSyntheticContent;
+		this.objectMapper = objectMapper;
+	}
+
+	RestQuestionBankGateway(String baseUrl, Duration connectTimeout, Duration readTimeout) {
+		this(baseUrl, connectTimeout, readTimeout, "test-service-key", false, new ObjectMapper());
+	}
+
+	RestQuestionBankGateway(
+			String baseUrl,
+			Duration connectTimeout,
+			Duration readTimeout,
+			String serviceKey,
+			boolean allowSyntheticContent) {
+		this(baseUrl, connectTimeout, readTimeout, serviceKey, allowSyntheticContent, new ObjectMapper());
 	}
 
 	@Override
 	public List<PublishedQuestionnaire> listPublishedQuestionnaires() {
 		try {
-			QuestionnaireApiResponse[] response = restClient.get()
-					.uri("/api/v1/questionnaires")
+			QuestionnaireApiResponse[] response = withServiceHeaders(restClient.get()
+					.uri("/api/v1/service/questionnaires"))
 					.retrieve()
 					.body(QuestionnaireApiResponse[].class);
 			if (response == null) {
 				throw invalid("INVALID_QUESTION_BANK_RESPONSE", "Question Bank returned an empty manifest response");
 			}
 			return Arrays.stream(response)
-					.map(item -> {
-						if (item.code() == null || item.publishedVersion() < 1) {
-							throw invalid("INVALID_QUESTION_BANK_RESPONSE", "Question Bank returned invalid version metadata");
-						}
-						return new PublishedQuestionnaire(item.code(), item.publishedVersion());
-					})
+					.map(this::validateManifestItem)
 					.toList();
 		}
-		catch (ResourceAccessException exception) {
-			throw new QuestionBankUnavailableException("Question Bank timed out or could not be reached", exception);
+		catch (HttpStatusCodeException exception) {
+			throw mapHttpFailure(exception, "QUESTIONNAIRE_VERSION_NOT_FOUND");
 		}
-		catch (HttpServerErrorException exception) {
-			throw new QuestionBankUnavailableException("Question Bank returned a server error", exception);
+		catch (ResourceAccessException exception) {
+			throw unavailable(exception);
+		}
+		catch (RestClientException exception) {
+			throw invalid("MALFORMED_QUESTION_BANK_RESPONSE", "Question Bank returned a malformed manifest response");
 		}
 	}
 
 	@Override
 	public QuestionContent getQuestion(QuestionReference reference, String language) {
 		try {
-			QuestionApiResponse response = restClient.get()
+			QuestionApiResponse response = withServiceHeaders(restClient.get()
 					.uri(uriBuilder -> uriBuilder
-							.path("/api/v1/questions/{questionId}")
+							.path("/api/v1/service/questionnaires/{code}/versions/{version}/questions/{questionId}")
 							.queryParam("language", language)
-							.build(reference.questionId()))
+							.build(
+									reference.questionnaireCode(),
+									reference.questionnaireVersion(),
+									reference.questionId())))
 					.retrieve()
 					.body(QuestionApiResponse.class);
 			validateQuestion(response, reference, language);
@@ -79,18 +119,31 @@ public class RestQuestionBankGateway implements QuestionBankGateway {
 					response.language(),
 					response.text(),
 					response.responseFormat(),
-					List.of(),
-					response.clinicalReviewStatus());
+					response.options().stream()
+							.map(option -> new QuestionOption(option.code(), option.label()))
+							.toList(),
+					response.contentStatus());
 		}
-		catch (HttpClientErrorException.NotFound exception) {
-			throw invalid("QUESTION_NOT_FOUND", "The pinned question is unavailable from Question Bank");
+		catch (HttpStatusCodeException exception) {
+			throw mapHttpFailure(exception, "QUESTION_NOT_FOUND");
 		}
 		catch (ResourceAccessException exception) {
-			throw new QuestionBankUnavailableException("Question Bank timed out or could not be reached", exception);
+			throw unavailable(exception);
 		}
-		catch (HttpServerErrorException exception) {
-			throw new QuestionBankUnavailableException("Question Bank returned a server error", exception);
+		catch (RestClientException exception) {
+			throw invalid("MALFORMED_QUESTION_BANK_RESPONSE", "Question Bank returned a malformed question response");
 		}
+	}
+
+	private PublishedQuestionnaire validateManifestItem(QuestionnaireApiResponse item) {
+		if (item == null || item.code() == null || item.code().isBlank() || item.publishedVersion() < 1) {
+			throw invalid("INVALID_QUESTION_BANK_RESPONSE", "Question Bank returned invalid version metadata");
+		}
+		String expectedStatus = allowSyntheticContent ? "SYNTHETIC_TEST_ONLY" : "PUBLISHED";
+		if (!expectedStatus.equals(item.contentStatus())) {
+			throw invalid("CONTENT_NOT_APPROVED", "Question Bank manifest content is not approved for this profile");
+		}
+		return new PublishedQuestionnaire(item.code(), item.publishedVersion());
 	}
 
 	private void validateQuestion(
@@ -100,8 +153,12 @@ public class RestQuestionBankGateway implements QuestionBankGateway {
 		if (response == null
 				|| response.questionId() == null
 				|| response.questionnaireCode() == null
+				|| response.language() == null
 				|| response.text() == null
-				|| response.text().isBlank()) {
+				|| response.text().isBlank()
+				|| response.options() == null
+				|| response.contentStatus() == null
+				|| response.clinicalReviewStatus() == null) {
 			throw invalid("INVALID_QUESTION_METADATA", "Question Bank returned incomplete question metadata");
 		}
 		if (!expected.questionId().equals(response.questionId())
@@ -112,19 +169,112 @@ public class RestQuestionBankGateway implements QuestionBankGateway {
 		if (!expectedLanguage.equals(response.language())) {
 			throw invalid("TRANSLATION_UNAVAILABLE", "Question Bank did not return the requested language");
 		}
-		if (!"APPROVED".equals(response.clinicalReviewStatus())) {
-			throw invalid("UNAPPROVED_QUESTION_CONTENT", "Question Bank content is not clinically approved");
+		if (allowSyntheticContent) {
+			if (!"SYNTHETIC_TEST_ONLY".equals(response.contentStatus())
+					|| !"DRAFT".equals(response.clinicalReviewStatus())) {
+				throw invalid("CONTENT_NOT_APPROVED", "Question Bank did not return an explicit synthetic fixture");
+			}
 		}
+		else if (!("PUBLISHED".equals(response.contentStatus()) || "ARCHIVED".equals(response.contentStatus()))
+				|| !"APPROVED".equals(response.clinicalReviewStatus())) {
+			throw invalid("CONTENT_NOT_APPROVED", "Question Bank content is not approved for assessment use");
+		}
+		validateResponseSchema(response);
+	}
+
+	private void validateResponseSchema(QuestionApiResponse response) {
 		if (response.responseFormat() == null || response.responseFormat().isBlank()) {
-			throw invalid("MISSING_RESPONSE_FORMAT", "Question Bank content has no approved response format");
+			throw invalid("INVALID_RESPONSE_SCHEMA", "Question Bank content has no response format");
 		}
+		Set<String> optionCodes = new HashSet<>();
+		for (QuestionOptionApiResponse option : response.options()) {
+			if (option == null
+					|| option.code() == null
+					|| option.code().isBlank()
+					|| option.label() == null
+					|| option.label().isBlank()
+					|| !optionCodes.add(option.code())) {
+				throw invalid("INVALID_RESPONSE_SCHEMA", "Question Bank returned invalid or duplicate response options");
+			}
+		}
+		if (("SINGLE_CHOICE".equals(response.responseFormat())
+				|| "MULTI_CHOICE".equals(response.responseFormat()))
+				&& optionCodes.isEmpty()) {
+			throw invalid("INVALID_RESPONSE_SCHEMA", "Question Bank returned a choice schema without options");
+		}
+	}
+
+	private RestClient.RequestHeadersSpec<?> withServiceHeaders(RestClient.RequestHeadersSpec<?> request) {
+		if (!serviceKey.isBlank()) {
+			request.header(SERVICE_KEY_HEADER, serviceKey);
+		}
+		String correlationId = MDC.get("correlationId");
+		if (correlationId != null && !correlationId.isBlank()) {
+			request.header(CorrelationIdFilter.HEADER_NAME, correlationId);
+		}
+		return request;
+	}
+
+	private RuntimeException mapHttpFailure(HttpStatusCodeException exception, String fallbackCode) {
+		if (exception.getStatusCode().is5xxServerError()) {
+			return new QuestionBankUnavailableException(
+					"QUESTION_BANK_UNAVAILABLE",
+					"Question Bank returned a server error",
+					exception);
+		}
+		String code = upstreamErrorCode(exception);
+		if (code == null || !PRESERVED_UPSTREAM_CODES.contains(code)) {
+			code = fallbackCode;
+		}
+		return invalid(code, safeMessage(code));
+	}
+
+	private String upstreamErrorCode(HttpStatusCodeException exception) {
+		try {
+			UpstreamApiError error = objectMapper.readValue(exception.getResponseBodyAsString(), UpstreamApiError.class);
+			return error == null ? null : error.code();
+		}
+		catch (JacksonException ignored) {
+			return null;
+		}
+	}
+
+	private String safeMessage(String code) {
+		return switch (code) {
+			case "QUESTIONNAIRE_VERSION_NOT_FOUND" -> "The pinned questionnaire version is unavailable from Question Bank";
+			case "TRANSLATION_UNAVAILABLE" -> "The requested translation is unavailable from Question Bank";
+			case "CONTENT_NOT_APPROVED" -> "Question Bank content is not approved for the requested operation";
+			default -> "The pinned question is unavailable from Question Bank";
+		};
+	}
+
+	private QuestionBankUnavailableException unavailable(ResourceAccessException exception) {
+		String code = hasCause(exception, HttpTimeoutException.class)
+				|| (exception.getMessage() != null && exception.getMessage().toLowerCase().contains("timed out"))
+				? "QUESTION_BANK_TIMEOUT"
+				: "QUESTION_BANK_UNAVAILABLE";
+		return new QuestionBankUnavailableException(code, "Question Bank timed out or could not be reached", exception);
+	}
+
+	private boolean hasCause(Throwable throwable, Class<? extends Throwable> type) {
+		Throwable current = throwable;
+		while (current != null) {
+			if (type.isInstance(current)) {
+				return true;
+			}
+			current = current.getCause();
+		}
+		return false;
 	}
 
 	private InvalidQuestionContentException invalid(String code, String message) {
 		return new InvalidQuestionContentException(code, message);
 	}
 
-	private record QuestionnaireApiResponse(String code, int publishedVersion) {
+	private record QuestionnaireApiResponse(
+			String code,
+			int publishedVersion,
+			String contentStatus) {
 	}
 
 	private record QuestionApiResponse(
@@ -135,6 +285,14 @@ public class RestQuestionBankGateway implements QuestionBankGateway {
 			int sourceQuestionNumber,
 			String text,
 			String responseFormat,
+			List<QuestionOptionApiResponse> options,
+			String contentStatus,
 			String clinicalReviewStatus) {
+	}
+
+	private record QuestionOptionApiResponse(String code, String label) {
+	}
+
+	private record UpstreamApiError(String code) {
 	}
 }

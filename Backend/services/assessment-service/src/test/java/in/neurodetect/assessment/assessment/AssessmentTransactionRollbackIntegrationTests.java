@@ -13,6 +13,7 @@ import in.neurodetect.assessment.questionbank.PublishedQuestionnaire;
 import in.neurodetect.assessment.questionbank.QuestionBankGateway;
 import in.neurodetect.assessment.questionbank.QuestionBankUnavailableException;
 import in.neurodetect.assessment.questionbank.QuestionContent;
+import in.neurodetect.assessment.questionbank.QuestionOption;
 import in.neurodetect.assessment.routing.PolicyQuestion;
 import in.neurodetect.assessment.routing.QuestionReference;
 import in.neurodetect.assessment.routing.RoutingPolicy;
@@ -107,6 +108,24 @@ class AssessmentTransactionRollbackIntegrationTests extends PostgreSqlIntegratio
 				.singleElement()
 				.extracting(QuestionPresentation::getPresentationStatus)
 				.isEqualTo(PresentationStatus.PRESENTED);
+
+		reset(questionBankGateway);
+		configureAvailableQuestionBank();
+		AnswerSubmissionResponse recovered = assessmentService.submitAnswer(
+				started.assessmentId(),
+				new AnswerSubmissionRequest(
+						current.question().questionId(),
+						current.question().questionnaireCode(),
+						current.question().questionnaireVersion(),
+						AnswerStatus.ANSWERED,
+						"NO",
+						null,
+						AnswerSource.CAREGIVER_SELECTED,
+						"rollback-answer-key",
+						versionBeforeFailure));
+		assertThat(recovered.routingOutcome().question().questionId()).isEqualTo("DEV-COMMON-002");
+		assertThat(responseRepository.findByAssessmentIdOrderByAnsweredAtAscRevisionNumberAsc(
+				started.assessmentId())).hasSize(1);
 	}
 
 	private QuestionContent content(QuestionReference reference) {
@@ -116,7 +135,10 @@ class AssessmentTransactionRollbackIntegrationTests extends PostgreSqlIntegratio
 				"en",
 				"Synthetic rollback test question",
 				question.responseSchema().responseFormat(),
-				question.responseSchema().allowedValues().stream().sorted().toList(),
+				question.responseSchema().allowedValues().stream()
+						.sorted()
+						.map(code -> new QuestionOption(code, code + " (synthetic fixture)"))
+						.toList(),
 				"SYNTHETIC_TEST_ONLY");
 	}
 }

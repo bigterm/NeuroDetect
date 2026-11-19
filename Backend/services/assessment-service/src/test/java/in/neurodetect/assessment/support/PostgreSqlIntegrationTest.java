@@ -1,6 +1,9 @@
 package in.neurodetect.assessment.support;
 
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -8,6 +11,18 @@ import org.springframework.test.context.DynamicPropertySource;
 @SpringBootTest
 @ActiveProfiles("test")
 public abstract class PostgreSqlIntegrationTest {
+
+	@Autowired
+	private JdbcTemplate cleanupJdbcTemplate;
+
+	@BeforeEach
+	void resetIsolatedTestDatabase() {
+		String databaseName = cleanupJdbcTemplate.queryForObject("select current_database()", String.class);
+		if (databaseName == null || !databaseName.toLowerCase().contains("test")) {
+			throw new IllegalStateException("Refusing to clean a database that is not explicitly a test database");
+		}
+		cleanupJdbcTemplate.execute("truncate table assessments cascade");
+	}
 
 	@DynamicPropertySource
 	static void databaseProperties(DynamicPropertyRegistry registry) {
@@ -20,6 +35,7 @@ public abstract class PostgreSqlIntegrationTest {
 		registry.add("spring.datasource.password", () -> environmentOrDefault(
 				"ASSESSMENT_TEST_DB_PASSWORD",
 				""));
+		registry.add("question-bank.service-key", () -> "test-service-key");
 	}
 
 	private static String environmentOrDefault(String name, String fallback) {

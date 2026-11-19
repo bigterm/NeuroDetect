@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
+import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,10 +23,13 @@ import in.neurodetect.questionbank.questionnaire.QuestionnaireVersionStatus;
 import in.neurodetect.questionbank.questionnaire.RespondentType;
 import in.neurodetect.questionbank.support.PostgreSqlIntegrationTest;
 import org.apache.commons.csv.CSVFormat;
+import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVPrinter;
+import org.apache.commons.csv.CSVRecord;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ClassPathResource;
 
 class QuestionnaireImporterIntegrationTests extends PostgreSqlIntegrationTest {
 
@@ -76,6 +80,45 @@ class QuestionnaireImporterIntegrationTests extends PostgreSqlIntegrationTest {
 		assertThat(secondImport.existingQuestions()).isEqualTo(323);
 		assertThat(secondImport.totalQuestions()).isEqualTo(323);
 		assertThat(questionRepository.count()).isEqualTo(323);
+	}
+
+	@Test
+	void importsEveryReviewedSourceRowWithoutChangingIdentityOrText() throws IOException {
+		Path reviewedSourceDirectory = new ClassPathResource("question-import").getFile().toPath();
+
+		ImportSummary summary = importer.importFrom(reviewedSourceDirectory);
+
+		assertThat(summary.insertedQuestions()).isEqualTo(323);
+		for (QuestionnaireImportDefinition definition : QuestionnaireImportDefinition.values()) {
+			Questionnaire questionnaire = questionnaireRepository.findByCode(definition.code()).orElseThrow();
+			QuestionnaireVersion version = versionRepository
+					.findByQuestionnaireAndVersionNumber(questionnaire, 1)
+					.orElseThrow();
+			List<Question> persisted = questionRepository
+					.findByQuestionnaireVersion_IdOrderByDisplayOrder(version.getId());
+			List<CSVRecord> sourceRows;
+			try (Reader reader = Files.newBufferedReader(
+					reviewedSourceDirectory.resolve(definition.fileName()),
+					StandardCharsets.UTF_8);
+					CSVParser parser = CSVFormat.DEFAULT.builder()
+							.setHeader()
+							.setSkipHeaderRecord(true)
+							.get()
+							.parse(reader)) {
+				sourceRows = parser.getRecords();
+			}
+			assertThat(persisted).hasSize(definition.expectedCount());
+			for (int index = 0; index < sourceRows.size(); index++) {
+				CSVRecord source = sourceRows.get(index);
+				Question stored = persisted.get(index);
+				int sourceNumber = Integer.parseInt(source.get("source_question_number"));
+				assertThat(stored.getCanonicalQuestionId()).isEqualTo(definition.canonicalId(sourceNumber));
+				assertThat(stored.getSourceQuestionNumber()).isEqualTo(sourceNumber);
+				assertThat(stored.getSourceDocument()).isEqualTo(source.get("source_document"));
+				assertThat(stored.getOriginalText()).isEqualTo(source.get("original_text"));
+				assertThat(stored.getClinicalReviewStatus()).isEqualTo(ClinicalReviewStatus.DRAFT);
+			}
+		}
 	}
 
 	@Test

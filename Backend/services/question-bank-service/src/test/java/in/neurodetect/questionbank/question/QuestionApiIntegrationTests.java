@@ -18,7 +18,10 @@ import in.neurodetect.questionbank.support.PostgreSqlIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+
+import jakarta.persistence.EntityManager;
 
 @AutoConfigureMockMvc
 class QuestionApiIntegrationTests extends PostgreSqlIntegrationTest {
@@ -28,6 +31,8 @@ class QuestionApiIntegrationTests extends PostgreSqlIntegrationTest {
 	private final QuestionnaireVersionRepository versionRepository;
 	private final QuestionRepository questionRepository;
 	private final QuestionLocalizationRepository localizationRepository;
+	private final JdbcTemplate jdbcTemplate;
+	private final EntityManager entityManager;
 
 	@Autowired
 	QuestionApiIntegrationTests(
@@ -35,12 +40,16 @@ class QuestionApiIntegrationTests extends PostgreSqlIntegrationTest {
 			QuestionnaireRepository questionnaireRepository,
 			QuestionnaireVersionRepository versionRepository,
 			QuestionRepository questionRepository,
-			QuestionLocalizationRepository localizationRepository) {
+			QuestionLocalizationRepository localizationRepository,
+			JdbcTemplate jdbcTemplate,
+			EntityManager entityManager) {
 		this.mockMvc = mockMvc;
 		this.questionnaireRepository = questionnaireRepository;
 		this.versionRepository = versionRepository;
 		this.questionRepository = questionRepository;
 		this.localizationRepository = localizationRepository;
+		this.jdbcTemplate = jdbcTemplate;
+		this.entityManager = entityManager;
 	}
 
 	@Test
@@ -153,6 +162,66 @@ class QuestionApiIntegrationTests extends PostgreSqlIntegrationTest {
 		mockMvc.perform(get("/api/v1/dev/questionnaires/CASST_API_DRAFT/versions/1/questions"))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.code").value("ENDPOINT_NOT_FOUND"));
+	}
+
+	@Test
+	void serviceContractRequiresAuthorizationAndRejectsDraftContent() throws Exception {
+		createDraftQuestionnaire("CASST_API_SERVICE_DRAFT", "SERVICE-DRAFT-P-001");
+
+		mockMvc.perform(get("/api/v1/service/questionnaires"))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.code").value("SERVICE_AUTHORIZATION_REQUIRED"));
+
+		mockMvc.perform(get("/api/v1/service/questionnaires/CASST_API_SERVICE_DRAFT/versions/1/questions/SERVICE-DRAFT-P-001")
+					.header(ServiceQuestionController.SERVICE_KEY_HEADER, "test-service-key"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("CONTENT_NOT_APPROVED"));
+	}
+
+	@Test
+	void retrievesPinnedArchivedVersionAfterVersionRollover() throws Exception {
+		QuestionnaireVersion versionOne = createPublishedQuestionnaire(
+				"CASST_API_ROLLOVER",
+				"ROLLOVER-P",
+				1,
+				false);
+		jdbcTemplate.update(
+				"update questionnaire_versions set status = 'ARCHIVED' where id = ?",
+				versionOne.getId());
+		entityManager.clear();
+
+		Questionnaire questionnaire = questionnaireRepository.findByCode("CASST_API_ROLLOVER").orElseThrow();
+		QuestionnaireVersion versionTwo = versionRepository.save(
+				QuestionnaireVersion.createDraft(questionnaire, 2, "Synthetic rollover version"));
+		questionRepository.saveAndFlush(Question.create(
+				versionTwo,
+				"ROLLOVER-P-001",
+				1,
+				"SYNTHETIC_TEST_ONLY.pdf",
+				"Approved English synthetic question from version 2",
+				"en",
+				1,
+				null,
+				"SINGLE_CHOICE",
+				ClinicalReviewStatus.APPROVED));
+		versionTwo.moveToReview();
+		versionTwo.publish(Instant.now());
+		versionRepository.saveAndFlush(versionTwo);
+		entityManager.clear();
+
+		mockMvc.perform(get("/api/v1/service/questionnaires/CASST_API_ROLLOVER/versions/1/questions/ROLLOVER-P-001")
+					.header(ServiceQuestionController.SERVICE_KEY_HEADER, "test-service-key"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.version").value(1))
+				.andExpect(jsonPath("$.text").value("Approved English synthetic question 1"))
+				.andExpect(jsonPath("$.contentStatus").value("ARCHIVED"));
+
+		mockMvc.perform(get("/api/v1/service/questionnaires/CASST_API_ROLLOVER/versions/2/questions/ROLLOVER-P-001")
+					.header(ServiceQuestionController.SERVICE_KEY_HEADER, "test-service-key"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.version").value(2))
+				.andExpect(jsonPath("$.text").value("Approved English synthetic question from version 2"))
+				.andExpect(jsonPath("$.contentStatus").value("PUBLISHED"));
 	}
 
 	private QuestionnaireVersion createPublishedQuestionnaire(

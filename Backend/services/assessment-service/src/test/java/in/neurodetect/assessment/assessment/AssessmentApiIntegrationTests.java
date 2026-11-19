@@ -212,6 +212,41 @@ class AssessmentApiIntegrationTests extends PostgreSqlIntegrationTest {
 	}
 
 	@Test
+	void rejectsOutOfRangeAgeAndConcernOnsetAfterCurrentAge() throws Exception {
+		JsonNode started = start();
+		String assessmentId = started.get("assessmentId").asText();
+		long version = started.get("assessmentVersion").asLong();
+
+		mockMvc.perform(put("/api/v1/assessments/{id}/intake", assessmentId)
+					.contentType(MediaType.APPLICATION_JSON)
+					.content("""
+							{
+							  "ageMonths":217,
+							  "district":"Pune",
+							  "firstConcernAgeMonths":36,
+							  "presentingConcerns":["SOCIAL_COMMUNICATION"],
+							  "expectedAssessmentVersion":%d
+							}
+							""".formatted(version)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+
+		mockMvc.perform(put("/api/v1/assessments/{id}/intake", assessmentId)
+					.contentType(MediaType.APPLICATION_JSON)
+					.content("""
+							{
+							  "ageMonths":60,
+							  "district":"Pune",
+							  "firstConcernAgeMonths":61,
+							  "presentingConcerns":["SOCIAL_COMMUNICATION"],
+							  "expectedAssessmentVersion":%d
+							}
+							""".formatted(version)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INTAKE"));
+	}
+
+	@Test
 	void developmentRoutingHistoryContainsExplanationCodes() throws Exception {
 		JsonNode started = start();
 		saveIntake(started);

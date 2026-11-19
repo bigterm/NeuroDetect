@@ -1,0 +1,156 @@
+source_question_number,source_document,original_text
+1,ASD_PARENT_QUESTIONAIRE.pdf,"When your child was young, did they smile back at familiar people?"
+2,ASD_PARENT_QUESTIONAIRE.pdf,"Before your child could talk, did they look, point, or show things to share interest with you?"
+3,ASD_PARENT_QUESTIONAIRE.pdf,"When you called your child's name, did they often not look or turn toward you even though they could hear you?"
+4,ASD_PARENT_QUESTIONAIRE.pdf,Did your child start using meaningful words later than other children of the same age?
+5,ASD_PARENT_QUESTIONAIRE.pdf,Did your child start joining words into short phrases later than expected?
+6,ASD_PARENT_QUESTIONAIRE.pdf,"When your child was young, was pretend play, such as feeding a doll or pretending to cook, late or very limited?"
+7,ASD_PARENT_QUESTIONAIRE.pdf,"When your child was young, did they show less interest in playing or interacting with other children?"
+8,ASD_PARENT_QUESTIONAIRE.pdf,"When your child was young, did you notice repeated movements, playing with objects the same way over and over, or a strong need for routines?"
+9,ASD_PARENT_QUESTIONAIRE.pdf,"When your child was young, were they much more or much less bothered than expected by sounds, touch, food textures, lights, smells, pain, or movement?"
+10,ASD_PARENT_QUESTIONAIRE.pdf,Has your child ever stopped using words that they had been using properly for several weeks or more?
+11,ASD_PARENT_QUESTIONAIRE.pdf,"Has your child ever stopped doing social things they used to do, such as pointing, showing things, smiling at people, or sharing play?"
+12,ASD_PARENT_QUESTIONAIRE.pdf,Has your child ever lost movement skills or self-care skills they had already learned?
+13,ASD_PARENT_QUESTIONAIRE.pdf,"If there were concerns about speech or not responding to name, has your child had a hearing test?"
+14,ASD_PARENT_QUESTIONAIRE.pdf,"If there were concerns about looking, tracking, or unusual visual behaviour, has your child had an eye or vision check?"
+15,ASD_PARENT_QUESTIONAIRE.pdf,"Does anyone in the family have autism, ADHD, epilepsy, or a condition that affects talking, learning, behaviour, or development?"
+16,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child rarely start talking, playing, pointing, or showing something just to share it with another person?"
+17,ASD_PARENT_QUESTIONAIRE.pdf,"When your child talks or plays with someone, is it hard to keep a natural back-and-forth going unless the other person does most of the work?"
+18,ASD_PARENT_QUESTIONAIRE.pdf,"When someone talks or plays with your child, do they often reply late, give a very short reply, or respond in a way that does not fit?"
+19,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child rarely show, point out, or talk about something interesting just to share it with another person?"
+20,ASD_PARENT_QUESTIONAIRE.pdf,"When something exciting, surprising, or new happens, does your child rarely look at another person to see how they react?"
+21,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child rarely share happiness, pride, worry, or disappointment with others unless someone asks?"
+22,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child have trouble noticing when another person needs comfort, help, or wants to share something with them?"
+23,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child mostly go to people when they need help, information, or something they want, rather than just to talk or connect?"
+24,ASD_PARENT_QUESTIONAIRE.pdf,"When talking with your child, does the conversation often stay mostly on your child's side instead of both people taking turns?"
+25,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child keep talking about a favourite topic without noticing when the listener is confused, bored, or wants a turn?"
+26,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child need repeated reminders to respond to greetings, questions, or attempts to get their attention?"
+27,ASD_PARENT_QUESTIONAIRE.pdf,"Even in familiar places, does your child often stay separate from others when other children are interacting nearby?"
+28,ASD_PARENT_QUESTIONAIRE.pdf,"While talking or playing with people, does your child use eye contact sometimes but not at other times?"
+29,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child have trouble using eye contact, facial expressions, pointing or other gestures, and words together?"
+30,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child use fewer gestures, such as pointing, waving, or nodding, than other children of the same age?"
+31,ASD_PARENT_QUESTIONAIRE.pdf,Does your child rarely point to something far away just to show interest in it?
+32,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child rarely show an object to another person just to share it, without asking for help?"
+33,ASD_PARENT_QUESTIONAIRE.pdf,Does your child have trouble following where another person points or looks?
+34,ASD_PARENT_QUESTIONAIRE.pdf,"Are your child's facial expressions hard to understand, very limited, or sometimes not suited to what is happening?"
+35,ASD_PARENT_QUESTIONAIRE.pdf,Does your child often have trouble understanding another person's facial expression or body language?
+36,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child's voice often sound very flat, sing-song, too formal, too loud, too quiet, or unusual for the situation?"
+37,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child often stand too close, too far away, or turn away from people while interacting?"
+38,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child sometimes use another person's hand to get or do something instead of pointing, looking, or asking?"
+39,ASD_PARENT_QUESTIONAIRE.pdf,"When you call your child's name during an activity, do they often not look or turn toward you even when they are not clearly distracted?"
+40,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child need adult help to join play, games, or group activities with other children?"
+41,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child have trouble keeping a friendship where both children share, talk, and take turns?"
+42,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child show little interest in children of the same age, or approach them in an unusual way?"
+43,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child have trouble changing how they act with different people, such as family, teachers, visitors, or strangers?"
+44,ASD_PARENT_QUESTIONAIRE.pdf,Does your child have trouble understanding social rules that other children usually pick up without being directly taught?
+45,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child often miss teasing, hints, playful jokes, or when someone says one thing but means another?"
+46,ASD_PARENT_QUESTIONAIRE.pdf,Does your child take words very literally even when the situation suggests a different meaning?
+47,ASD_PARENT_QUESTIONAIRE.pdf,"Is pretend play with another child limited, repeated in the same way, or hard to keep going?"
+48,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child have trouble understanding what another person may be thinking, wanting, knowing, or feeling?"
+49,ASD_PARENT_QUESTIONAIRE.pdf,Does your child prefer talking with adults or much younger children because interacting with children of the same age is difficult?
+50,ASD_PARENT_QUESTIONAIRE.pdf,"Do friendship problems continue even when your child is calm, focused, and not overactive?"
+51,ASD_PARENT_QUESTIONAIRE.pdf,"After someone explains a social misunderstanding, does your child still have trouble knowing what to say or do next?"
+52,ASD_PARENT_QUESTIONAIRE.pdf,Does your child have trouble knowing how to start a conversation with other children?
+53,ASD_PARENT_QUESTIONAIRE.pdf,Does your child have trouble talking about a topic chosen by someone else?
+54,ASD_PARENT_QUESTIONAIRE.pdf,"When telling a story or explaining something, does your child leave out important details that the listener needs to understand?"
+55,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child repeat the same question, statement, or story even after it has been answered or heard?"
+56,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child use lines learned from TV, videos, books, or other people instead of making their own sentence for the situation?"
+57,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child repeat words or phrases they have heard, either right away or later?"
+58,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child's way of speaking sound much too formal, adult-like, repeated, or unusual for their age?"
+59,ASD_PARENT_QUESTIONAIRE.pdf,Does your child sometimes mix up pronouns or names when talking about themselves or other people?
+60,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child have trouble changing the way they speak depending on whether they are talking to a parent, teacher, friend, or stranger?"
+61,ASD_PARENT_QUESTIONAIRE.pdf,Does your child have trouble noticing when another person has not understood them?
+62,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child have trouble understanding jokes, common sayings, sarcasm, or words that can have more than one meaning?"
+63,ASD_PARENT_QUESTIONAIRE.pdf,"When talking, does your child focus on facts or small details but miss what the other person is really trying to say or feel?"
+64,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child repeatedly move their hands, fingers, face, or body in the same way?"
+65,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child repeatedly rock, spin, pace, bounce, jump, or make another repeated body movement?"
+66,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child repeatedly line up, sort, spin, open and close, or use objects in the same unusual way?"
+67,ASD_PARENT_QUESTIONAIRE.pdf,Does your child pay more attention to parts of a toy or how it moves than to using the toy in the usual way?
+68,ASD_PARENT_QUESTIONAIRE.pdf,Does your child repeat the same play steps in the same order with very little change?
+69,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child spend a lot of time watching repeated movement, such as wheels, fans, water, lights, or moving parts?"
+70,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child repeat sounds, words, phrases, or questions more than expected for their age and language level?"
+71,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child strongly prefer the same video part, story, route, game steps, or routine again and again?"
+72,ASD_PARENT_QUESTIONAIRE.pdf,"Do repeated movements, sounds, or actions happen more when your child is excited, stressed, waiting, or when too much is happening around them?"
+73,ASD_PARENT_QUESTIONAIRE.pdf,Does your child become much more upset than expected when a repeated activity is interrupted?
+74,ASD_PARENT_QUESTIONAIRE.pdf,Can a small change in routine make your child very upset or take a long time to settle?
+75,ASD_PARENT_QUESTIONAIRE.pdf,Does your child insist that everyday activities happen in a certain order?
+76,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child strongly want the same objects, seats, routes, foods, or clothes?"
+77,ASD_PARENT_QUESTIONAIRE.pdf,"Is it very hard for your child to stop a favourite activity and move to another activity, even after a warning?"
+78,ASD_PARENT_QUESTIONAIRE.pdf,Are unexpected changes or events much harder for your child than for other children of the same age?
+79,ASD_PARENT_QUESTIONAIRE.pdf,Does your child repeat the same question or routine again and again until they feel sure or calm?
+80,ASD_PARENT_QUESTIONAIRE.pdf,Does your child stick strongly to a rule even when there is a good reason to make an exception?
+81,ASD_PARENT_QUESTIONAIRE.pdf,Does your child find it hard to change a plan after getting new information?
+82,ASD_PARENT_QUESTIONAIRE.pdf,Does your child need a lot of preparation for changes that other children usually manage with a short explanation?
+83,ASD_PARENT_QUESTIONAIRE.pdf,"Does distress about change cause problems at home, school, or during community activities?"
+84,ASD_PARENT_QUESTIONAIRE.pdf,Does your child have one or more interests that are much stronger than those of other children the same age?
+85,ASD_PARENT_QUESTIONAIRE.pdf,Does your child spend a very large amount of free time on one narrow topic or activity?
+86,ASD_PARENT_QUESTIONAIRE.pdf,Does your child collect or memorize a large amount of detail about one narrow topic?
+87,ASD_PARENT_QUESTIONAIRE.pdf,Does your child keep bringing a conversation back to a favourite topic even when other people try to change the subject?
+88,ASD_PARENT_QUESTIONAIRE.pdf,"Is your child very interested in one unusual part of a topic or object, such as numbers, labels, routes, parts, or how things work?"
+89,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child use a favourite interest to feel calm, and become very upset if it is stopped?"
+90,ASD_PARENT_QUESTIONAIRE.pdf,Does your child often notice very small details or patterns that other people miss?
+91,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child remember certain facts, dates, routes, lists, or details very well but struggle more with everyday information?"
+92,ASD_PARENT_QUESTIONAIRE.pdf,"Do ordinary sounds make your child very upset, cover their ears, avoid the place, or shut down?"
+93,ASD_PARENT_QUESTIONAIRE.pdf,Does your child strongly seek certain sounds or make the same noises again and again?
+94,ASD_PARENT_QUESTIONAIRE.pdf,"Do clothes, grooming, light touch, or certain textures bother your child much more than expected?"
+95,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child often seek strong touch, pressure, squeezing, crashing, or rough physical play?"
+96,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child often look very closely at lights, reflections, patterns, edges, or moving objects?"
+97,ASD_PARENT_QUESTIONAIRE.pdf,"Do the texture, smell, taste, temperature, colour, or look of food make your child eat only a very limited range of foods?"
+98,ASD_PARENT_QUESTIONAIRE.pdf,Does your child smell or taste non-food objects more than other children of the same age?
+99,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child seem to notice pain, heat, cold, or small injuries less than expected?"
+100,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child strongly seek or strongly avoid movement such as swinging, spinning, or jumping?"
+101,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child have trouble noticing body signals such as hunger, thirst, needing the toilet, tiredness, or becoming upset?"
+102,ASD_PARENT_QUESTIONAIRE.pdf,Does your child rarely look back and forth between an interesting object and a familiar adult to share the moment?
+103,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child rarely copy a simple gesture, facial expression, or action during play?"
+104,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child rarely bring an object to show an adult just to share it, without asking for help?"
+105,ASD_PARENT_QUESTIONAIRE.pdf,Does your child rarely look toward something when a familiar adult points to it?
+106,ASD_PARENT_QUESTIONAIRE.pdf,Does your child rarely point with one finger just to show interest in something far away?
+107,ASD_PARENT_QUESTIONAIRE.pdf,Does your child rarely look toward a familiar adult after hearing their name?
+108,ASD_PARENT_QUESTIONAIRE.pdf,"When your child wants something, do they usually pull an adult, place the adult's hand on it, cry, or take it, instead of also looking, pointing, or making a sound?"
+109,ASD_PARENT_QUESTIONAIRE.pdf,"Is pretend play, such as feeding a doll, pretending to cook, or making toy figures act, limited for your child's age?"
+110,ASD_PARENT_QUESTIONAIRE.pdf,Does your child show less interest in other children than expected for their age?
+111,ASD_PARENT_QUESTIONAIRE.pdf,Does your child use toys in the same way again and again instead of playing with them in different ways?
+112,ASD_PARENT_QUESTIONAIRE.pdf,Does your child need adult help to join games or conversations with other children?
+113,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child have trouble knowing when to speak, pause, change the topic, or let someone else talk?"
+114,ASD_PARENT_QUESTIONAIRE.pdf,"Do other children often leave your child out, misunderstand them, or see them as unusual because of the way they interact?"
+115,ASD_PARENT_QUESTIONAIRE.pdf,Does your child become upset or confused when the rules of a game change?
+116,ASD_PARENT_QUESTIONAIRE.pdf,Does your child prefer very predictable play and try to make other children follow the same script or rules?
+117,ASD_PARENT_QUESTIONAIRE.pdf,Does your child have trouble understanding why another child is upset unless someone explains it directly?
+118,ASD_PARENT_QUESTIONAIRE.pdf,Does your child know many facts but have trouble using that knowledge flexibly in class or conversation?
+119,ASD_PARENT_QUESTIONAIRE.pdf,"Do your child's strongest interests take over much of their free time, conversation, or schoolwork?"
+120,ASD_PARENT_QUESTIONAIRE.pdf,"Do busy places such as parties, assemblies, markets, or playgrounds make your child go quiet, get very upset, or stick to one behaviour or activity?"
+121,ASD_PARENT_QUESTIONAIRE.pdf,Do social difficulties continue even with familiar children and enough chances to practise?
+122,ASD_PARENT_QUESTIONAIRE.pdf,Does your child have trouble judging how close a friendship is or what the other person expects from the friendship?
+123,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child rehearse, copy, or plan social behaviour in advance so they can fit in?"
+124,ASD_PARENT_QUESTIONAIRE.pdf,"After spending time with people, does your child need much more time than others to recover because the interaction was tiring or stressful?"
+125,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child often misunderstand subtle humour, sarcasm, flirting, indirect criticism, or what is happening within a group?"
+126,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child have trouble changing how they talk with teachers, family members, close friends, and unfamiliar people?"
+127,ASD_PARENT_QUESTIONAIRE.pdf,Does your child know facts about friendships and relationships but have trouble using that knowledge during real conversations?
+128,ASD_PARENT_QUESTIONAIRE.pdf,"Do changes in timetable, plans, teachers, or expectations cause much more distress than expected?"
+129,ASD_PARENT_QUESTIONAIRE.pdf,"Does a strong interest or routine interfere with school, sleep, family life, or friendships?"
+130,ASD_PARENT_QUESTIONAIRE.pdf,"Can your child seem socially comfortable in short, structured situations but struggle much more in unstructured situations with other children?"
+131,ASD_PARENT_QUESTIONAIRE.pdf,Does your child seem confused about why friendships keep breaking down?
+132,ASD_PARENT_QUESTIONAIRE.pdf,Do difficulties with talking and interacting with people make family relationships harder?
+133,ASD_PARENT_QUESTIONAIRE.pdf,Do difficulties with talking and interacting with people make friendships or group activities harder?
+134,ASD_PARENT_QUESTIONAIRE.pdf,Does difficulty with change make home routines harder?
+135,ASD_PARENT_QUESTIONAIRE.pdf,Does difficulty with change make school attendance or participation harder?
+136,ASD_PARENT_QUESTIONAIRE.pdf,Do sensory differences make it hard for your child to take part in normal daily places or activities?
+137,ASD_PARENT_QUESTIONAIRE.pdf,Do repeated behaviours or very strong interests make learning or daily activities harder?
+138,ASD_PARENT_QUESTIONAIRE.pdf,Does your child need more adult supervision in social situations than other children of the same age?
+139,ASD_PARENT_QUESTIONAIRE.pdf,Does your child need more help with self-care or everyday tasks than expected for their age?
+140,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child become very tired, very upset, or hard to calm after social or sensory demands?"
+141,ASD_PARENT_QUESTIONAIRE.pdf,"Does the family often change plans to avoid situations, changes, sounds, places, or other things that are very hard for your child?"
+142,ASD_PARENT_QUESTIONAIRE.pdf,Do your child's difficulties create a real safety concern?
+143,ASD_PARENT_QUESTIONAIRE.pdf,Do your child's difficulties reduce how much they can take part in daily life or enjoy activities?
+144,ASD_PARENT_QUESTIONAIRE.pdf,"Has your child had seizures, staring spells, or other unusual brain-related episodes?"
+145,ASD_PARENT_QUESTIONAIRE.pdf,Does your child have serious sleep problems or breathing problems during sleep?
+146,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child have very limited eating, eating non-food items, poor growth, or nutrition concerns?"
+147,ASD_PARENT_QUESTIONAIRE.pdf,Does your child hurt themselves on purpose or repeatedly?
+148,ASD_PARENT_QUESTIONAIRE.pdf,Does your child show aggression that could hurt other people?
+149,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child wander, run away, or suddenly leave adult supervision?"
+150,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child have strong anxiety, panic, fears, or avoidance?"
+151,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child often have low mood, strong irritability, or loss of interest in usual activities?"
+152,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child have attention or overactivity problems in more than one place, such as home and school?"
+153,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child have other difficulties with talking, learning, understanding, or overall development?"
+154,ASD_PARENT_QUESTIONAIRE.pdf,Does your child have tics or repeated movements that seem hard to control?
+155,ASD_PARENT_QUESTIONAIRE.pdf,"Does your child have a known genetic condition, seizure or brain condition, hearing or vision problem, or serious medical condition that may affect development?"

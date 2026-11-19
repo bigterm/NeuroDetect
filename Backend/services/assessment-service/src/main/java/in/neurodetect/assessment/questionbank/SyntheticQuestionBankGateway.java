@@ -13,7 +13,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile("(local | test) & !production")
+@Profile("(local | test) & !integration & !production")
 public class SyntheticQuestionBankGateway implements QuestionBankGateway {
 
 	private final Map<String, PolicyQuestion> questions;
@@ -55,7 +55,10 @@ public class SyntheticQuestionBankGateway implements QuestionBankGateway {
 				"en",
 				textFor(reference.questionId()),
 				policyQuestion.responseSchema().responseFormat(),
-				policyQuestion.responseSchema().allowedValues().stream().sorted().toList(),
+				policyQuestion.responseSchema().allowedValues().stream()
+						.sorted()
+						.map(code -> new QuestionOption(code, code + " (synthetic fixture)"))
+						.toList(),
 				"SYNTHETIC_TEST_ONLY");
 	}
 
