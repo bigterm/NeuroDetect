@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: question-bank-service
+  datasource:
+    url: ${QUESTION_BANK_DB_URL}
+    username: ${QUESTION_BANK_DB_USER}
+    password: ${QUESTION_BANK_DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+
+server:
+  port: 8081
+  error:
+    include-message: never
+    include-stacktrace: never
+
+management:
+  endpoint:
+    health:
+      show-details: never
+  endpoints:
+    web:
+      exposure:
+        include: health

@@ -1,0 +1,33 @@
+spring:
+  application:
+    name: assessment-service
+  datasource:
+    url: ${ASSESSMENT_DB_URL}
+    username: ${ASSESSMENT_DB_USER}
+    password: ${ASSESSMENT_DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+
+question-bank:
+  base-url: ${QUESTION_BANK_BASE_URL:http://localhost:8081}
+  connect-timeout: ${QUESTION_BANK_CONNECT_TIMEOUT:2s}
+  read-timeout: ${QUESTION_BANK_READ_TIMEOUT:3s}
+
+server:
+  port: 8082
+  error:
+    include-message: never
+    include-stacktrace: never
+
+management:
+  endpoint:
+    health:
+      show-details: never
+  endpoints:
+    web:
+      exposure:
+        include: health

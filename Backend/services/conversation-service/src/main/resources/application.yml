@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: conversation-service
+  datasource:
+    url: ${CONVERSATION_DB_URL}
+    username: ${CONVERSATION_DB_USER}
+    password: ${CONVERSATION_DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+
+server:
+  port: 8083
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

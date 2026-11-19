@@ -1,0 +1,9 @@
+package in.neurodetect.assessment.routing;
+
+public enum DecisionType {
+	NEXT_QUESTION,
+	CLARIFICATION_REQUIRED,
+	ASSESSMENT_COMPLETED,
+	INSUFFICIENT_INFORMATION,
+	CLINICAL_ESCALATION_REQUIRED
+}

@@ -1,0 +1,9 @@
+**/target/
+**/.idea/
+**/.vscode/
+**/.mvn/timing.properties
+.env
+*.env
+*.log
+.DS_Store
+**/.DS_Store
