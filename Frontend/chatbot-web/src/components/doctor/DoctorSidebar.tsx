@@ -47,6 +47,8 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/doctor/ai-findings", label: "AI FINDINGS", icon: CpuIcon },
       { href: "/doctor/reports", label: "REPORTS", icon: ReportIcon },
+      { href: "/doctor/messages", label: "MESSAGES", icon: ReviewIcon },
+      { href: "/doctor/notifications", label: "NOTIFICATIONS", icon: ShieldIcon },
     ],
   },
   {

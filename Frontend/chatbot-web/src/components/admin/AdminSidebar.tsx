@@ -73,6 +73,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: "SYSTEM",
     items: [
       { href: "/admin/users", label: "USER ACCOUNTS", icon: ShieldIcon },
+      { href: "/admin/notifications", label: "NOTIFICATIONS", icon: AuditIcon },
       { href: "/admin/audit", label: "AUDIT LOGS", icon: AuditIcon },
       { href: "/admin/settings", label: "SETTINGS", icon: SettingsIcon },
     ],

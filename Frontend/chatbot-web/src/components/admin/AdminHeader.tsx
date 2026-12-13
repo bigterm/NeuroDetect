@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { MenuIcon } from "./admin-icons";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 
 interface AdminHeaderProps {
   eyebrow?: string;
@@ -98,11 +99,10 @@ export function AdminHeader({
         {subtitle && <p className="admin-page-sub truncate">{subtitle}</p>}
       </div>
 
-      {actions && (
-        <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
-          {actions}
-        </div>
-      )}
+      <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
+        {actions}
+        <NotificationBell />
+      </div>
     </header>
   );
 }

@@ -17,7 +17,9 @@ import in.neurodetect.review.client.IdentityAccessClient;
 import in.neurodetect.review.client.IdentityAccessClient.ChildView;
 import in.neurodetect.review.client.IdentityAccessClient.DoctorCaseItem;
 import in.neurodetect.review.client.IdentityAccessClient.UserProfileView;
+import in.neurodetect.review.client.NotificationEventClient;
 import in.neurodetect.review.client.ReportServiceClient;
+import org.springframework.beans.factory.annotation.Autowired;
 import in.neurodetect.review.domain.ClinicalReviewRecord;
 import in.neurodetect.review.domain.ClinicalReviewRepository;
 import in.neurodetect.review.domain.ReviewAuditEventRecord;
@@ -60,6 +62,8 @@ public class ClinicalReviewService {
 	private final IdentityAccessClient identityClient;
 	private final AssessmentServiceClient assessmentClient;
 	private final ReportServiceClient reportClient;
+	@Autowired(required = false)
+	private NotificationEventClient notificationClient;
 
 	public ClinicalReviewService(
 			ClinicalReviewRepository reviewRepository,
@@ -382,6 +386,19 @@ public class ClinicalReviewService {
 		decisionRepository.save(decision);
 
 		recordAuditEvent(record.getId(), jwt.getSubject(), "RELEASE_REVIEW", "Report released to parent.");
+
+		if (notificationClient != null) {
+			CaseView caseView = caseClient.getCaseById(record.getCaseId());
+			if (caseView != null && caseView.caregiverReference() != null && !caseView.caregiverReference().isBlank()) {
+				notificationClient.emit(
+						"report-released-" + record.getId(),
+						"report.released.v1",
+						List.of(caseView.caregiverReference()),
+						"REPORT",
+						record.getCaseId().toString(),
+						"PARENT");
+			}
+		}
 
 		return toDetail(record, jwt.getSubject(), role);
 	}

@@ -22,6 +22,8 @@ Spring Boot (Java) services backed by isolated PostgreSQL databases and Keycloak
 | `case-management-service` | `8085` | `case_db` | Clinical case tracking and doctor assignments |
 | `report-service` | `8086` | `report_db` | Screening PDF report generation (with Devanagari font support) |
 | `clinical-review-service` | `8087` | `clinical_review_db` | Doctor clinical review workflow and report release |
+| `notification-service` | `8088` | `notification_db` | Event-driven in-app notifications, SSE delivery, and preferences |
+| `messaging-service` | `8089` | `messaging_db` | Secure case-linked doctor–caregiver messaging and outbox events |
 
 ### AI Services (`Backend/ai`)
 FastAPI (Python) services:

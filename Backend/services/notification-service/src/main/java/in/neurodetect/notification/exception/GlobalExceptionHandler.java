@@ -1,0 +1,43 @@
+package in.neurodetect.notification.exception;
+
+import java.time.Instant;
+import java.util.Map;
+
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+	@ExceptionHandler(ApiException.class)
+	ResponseEntity<Map<String, Object>> handleApi(ApiException ex, HttpServletRequest request) {
+		return ResponseEntity.status(ex.getStatus()).body(Map.of(
+				"code", ex.getCode(),
+				"message", ex.getMessage(),
+				"path", request.getRequestURI(),
+				"timestamp", Instant.now().toString()));
+	}
+
+	@ExceptionHandler(MethodArgumentNotValidException.class)
+	ResponseEntity<Map<String, Object>> handleValidation(MethodArgumentNotValidException ex, HttpServletRequest request) {
+		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
+				"code", "VALIDATION_FAILED",
+				"message", "Request payload validation failed.",
+				"path", request.getRequestURI(),
+				"timestamp", Instant.now().toString()));
+	}
+
+	@ExceptionHandler(AccessDeniedException.class)
+	ResponseEntity<Map<String, Object>> handleDenied(AccessDeniedException ex, HttpServletRequest request) {
+		return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+				"code", "ACCESS_DENIED",
+				"message", "You are not authorized to access this notification resource.",
+				"path", request.getRequestURI(),
+				"timestamp", Instant.now().toString()));
+	}
+}

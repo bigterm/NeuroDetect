@@ -39,6 +39,8 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/parent/screenings", label: "SCREENING CENTER", icon: AssessmentIcon },
       { href: "/parent/cases", label: "SCREENING HISTORY", icon: ReviewIcon },
       { href: "/parent/assessments", label: "REPORTS & RESULTS", icon: ReportIcon },
+      { href: "/parent/messages", label: "MESSAGES", icon: UsersIcon },
+      { href: "/parent/notifications", label: "NOTIFICATIONS", icon: AssessmentIcon },
     ],
   },
 ];

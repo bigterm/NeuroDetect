@@ -1,0 +1,50 @@
+spring:
+  application:
+    name: messaging-service
+  datasource:
+    url: ${MESSAGING_DB_URL:jdbc:postgresql://${MESSAGING_DB_HOST:127.0.0.1}:${MESSAGING_DB_PORT:5432}/${MESSAGING_DB_NAME:messaging_db}}
+    username: ${MESSAGING_DB_USERNAME:${CASE_DB_USERNAME:${POSTGRES_USER:postgres}}}
+    password: ${MESSAGING_DB_PASSWORD:${CASE_DB_PASSWORD:}}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://127.0.0.1:8080/realms/neurodetect}
+          audiences:
+            - ${MESSAGING_TOKEN_AUDIENCE:messaging-service}
+            - identity-access-service
+            - neurodetect-web
+            - account
+
+neurodetect:
+  security:
+    enabled: ${SECURITY_ENABLED:true}
+  services:
+    case-management-url: ${CASE_MANAGEMENT_SERVICE_URL:http://127.0.0.1:8085}
+    identity-url: ${IDENTITY_SERVICE_URL:http://127.0.0.1:8084}
+    notification-url: ${NOTIFICATION_SERVICE_URL:http://127.0.0.1:8088}
+  internal:
+    case-api-key: ${CASE_INTERNAL_API_KEY:case-service-internal-secret-2026}
+    notification-api-key: ${NOTIFICATION_INTERNAL_API_KEY:notification-service-internal-secret-2026}
+
+server:
+  port: ${MESSAGING_SERVICE_PORT:8089}
+  address: ${MESSAGING_SERVER_ADDRESS:127.0.0.1}
+  error:
+    include-message: never
+    include-stacktrace: never
+
+management:
+  endpoint:
+    health:
+      show-details: never
+  endpoints:
+    web:
+      exposure:
+        include: health

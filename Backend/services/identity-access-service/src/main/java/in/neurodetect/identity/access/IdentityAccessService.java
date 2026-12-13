@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
@@ -28,6 +29,8 @@ import in.neurodetect.identity.security.KeycloakAdminClient;
 public class IdentityAccessService {
 	private final JdbcTemplate jdbc;
 	private final KeycloakAdminClient keycloakAdminClient;
+	@Autowired(required = false)
+	private NotificationEventClient notificationClient;
 
 	public IdentityAccessService(JdbcTemplate jdbc, KeycloakAdminClient keycloakAdminClient) {
 		this.jdbc = jdbc;
@@ -1217,17 +1220,46 @@ public class IdentityAccessService {
 				request.expiresAt() == null ? null : Timestamp.from(request.expiresAt()));
 
 		audit(jwt.getSubject(), "CASE_ACCESS_GRANTED", "CHILD", request.childId().toString(), "SUCCESS");
+
+		if (notificationClient != null) {
+			List<String> doctorSubjects = jdbc.queryForList(
+					"select keycloak_subject from application_profiles where id = ?",
+					String.class, request.doctorProfileId());
+			if (!doctorSubjects.isEmpty()) {
+				notificationClient.emit(
+						"case-assigned-" + grantId,
+						"case.doctor.assigned.v1",
+						doctorSubjects,
+						"CASE",
+						request.childId().toString(),
+						"DOCTOR");
+			}
+		}
+
 		return grantId;
 	}
 
 	@Transactional
 	public void adminRevokeAssignment(Jwt jwt, UUID grantId, String reason) {
 		requireRoleProfile(jwt, "ADMIN");
+		List<String> affectedDoctors = jdbc.queryForList(
+				"select p.keycloak_subject from case_access_grants g join application_profiles p on p.id = g.doctor_profile_id where g.id = ? and g.revoked_at is null",
+				String.class, grantId);
 		int updated = jdbc.update("update case_access_grants set revoked_at = now() where id = ? and revoked_at is null", grantId);
 		if (updated != 1) {
 			throw new IllegalArgumentException("Assignment grant not found or already revoked: " + grantId);
 		}
 		audit(jwt.getSubject(), "CASE_ACCESS_REVOKED", "GRANT", grantId.toString(), "SUCCESS");
+
+		if (notificationClient != null && !affectedDoctors.isEmpty()) {
+			notificationClient.emit(
+					"case-revoked-" + grantId,
+					"case.doctor.assignment.revoked.v1",
+					affectedDoctors,
+					"GRANT",
+					grantId.toString(),
+					"DOCTOR");
+		}
 	}
 
 	@Transactional
