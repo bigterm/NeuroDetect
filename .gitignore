@@ -21,9 +21,10 @@
 .env
 .env.local
 .env.*.local
-!.env.example
-!.env.production.example
+.env.example
+.env.production.example
 compose.yaml
+
 
 # OS & Local Runtime
 .DS_Store
