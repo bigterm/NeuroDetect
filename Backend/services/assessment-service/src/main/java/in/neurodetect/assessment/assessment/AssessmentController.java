@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import jakarta.validation.Valid;
 
 @RestController
-@Profile("(local | test | integration) & !production")
+@Profile("!production")
 @RequestMapping("/api/v1/assessments")
 public class AssessmentController {
 
@@ -91,6 +91,11 @@ public class AssessmentController {
 	@GetMapping("/{assessmentId}/progress")
 	ProgressResponse getProgress(@PathVariable UUID assessmentId) {
 		return assessmentService.getProgress(assessmentId);
+	}
+
+	@GetMapping("/{assessmentId}/snapshot")
+	AssessmentSnapshotView getSnapshot(@PathVariable UUID assessmentId) {
+		return assessmentService.getSnapshot(assessmentId);
 	}
 
 	@PostMapping("/{assessmentId}/submit")

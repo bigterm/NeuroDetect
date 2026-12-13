@@ -1,0 +1,30 @@
+spring:
+  datasource:
+    url: ${IDENTITY_TEST_DB_URL:jdbc:postgresql://localhost:5432/identity_test_db}
+    username: ${IDENTITY_TEST_DB_USER:${user.name}}
+    password: ${IDENTITY_TEST_DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://127.0.0.1:1/realms/neurodetect
+
+neurodetect:
+  bff-session:
+    encryption-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    max-lifetime: 12h
+
+server:
+  port: 0
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

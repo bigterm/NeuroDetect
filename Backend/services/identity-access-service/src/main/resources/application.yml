@@ -1,0 +1,48 @@
+spring:
+  application:
+    name: identity-access-service
+  datasource:
+    url: ${IDENTITY_DB_URL:jdbc:postgresql://${IDENTITY_DB_HOST:127.0.0.1}:${IDENTITY_DB_PORT:5432}/${IDENTITY_DB_NAME:identity_db}}
+    username: ${IDENTITY_DB_USERNAME:${IDENTITY_DB_USER:postgres}}
+    password: ${IDENTITY_DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://127.0.0.1:8080/realms/neurodetect}
+          audiences: ${IDENTITY_TOKEN_AUDIENCE:identity-access-service}
+
+neurodetect:
+  internal:
+    assessment-service-key: ${ASSESSMENT_IDENTITY_SERVICE_KEY:${CASE_MANAGEMENT_SERVICE_KEY:case-service-internal-secret-2026}}
+  bff-session:
+    encryption-key: ${BFF_TOKEN_ENCRYPTION_KEY}
+    max-lifetime: ${BFF_SESSION_MAX_LIFETIME:12h}
+  keycloak:
+    server-url: ${KEYCLOAK_SERVER_URL:http://127.0.0.1:8080}
+    realm: ${KEYCLOAK_REALM:neurodetect}
+    admin-client-id: ${KEYCLOAK_ADMIN_CLIENT_ID:identity-admin-client}
+    admin-client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET:identity-admin-secret-dev-99}
+    admin-sync-enabled: ${KEYCLOAK_ADMIN_SYNC_ENABLED:false}
+
+server:
+  address: ${IDENTITY_SERVER_ADDRESS:127.0.0.1}
+  port: ${IDENTITY_PORT:8084}
+  error:
+    include-message: always
+    include-stacktrace: never
+
+management:
+  endpoint:
+    health:
+      show-details: never
+  endpoints:
+    web:
+      exposure:
+        include: health

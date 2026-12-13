@@ -2,18 +2,36 @@ spring:
   application:
     name: question-bank-service
   datasource:
-    url: ${QUESTION_BANK_DB_URL}
-    username: ${QUESTION_BANK_DB_USER}
-    password: ${QUESTION_BANK_DB_PASSWORD}
+    url: ${QUESTION_BANK_DB_URL:jdbc:postgresql://${QUESTION_BANK_DB_HOST:127.0.0.1}:${QUESTION_BANK_DB_PORT:5432}/${QUESTION_BANK_DB_NAME:questionnaire_db}}
+    username: ${QUESTION_BANK_DB_USERNAME:${QUESTION_BANK_DB_USER:postgres}}
+    password: ${QUESTION_BANK_DB_PASSWORD:}
   jpa:
     hibernate:
       ddl-auto: validate
     open-in-view: false
   flyway:
     enabled: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://127.0.0.1:8080/realms/neurodetect}
+          audiences:
+            - ${QUESTION_BANK_TOKEN_AUDIENCE:question-bank-service}
+            - identity-access-service
+            - neurodetect-web
+            - account
+
+neurodetect:
+  security:
+    enabled: ${SECURITY_ENABLED:true}
+
+question-bank:
+  service-key: ${QUESTION_BANK_SERVICE_KEY:question-bank-internal-secret-2026}
 
 server:
-  port: 8081
+  port: ${QUESTION_BANK_PORT:8081}
+  address: ${QUESTION_BANK_SERVER_ADDRESS:127.0.0.1}
   error:
     include-message: never
     include-stacktrace: never

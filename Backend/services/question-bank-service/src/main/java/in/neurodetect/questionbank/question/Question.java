@@ -51,6 +51,30 @@ public class Question {
 	@Column(name = "response_format", length = 50)
 	private String responseFormat;
 
+	@Column(name = "question_type", length = 50)
+	private String questionType = "SINGLE_CHOICE";
+
+	@Column(name = "allowed_responses", columnDefinition = "text")
+	private String allowedResponses;
+
+	@Column(name = "branching_rules", columnDefinition = "text")
+	private String branchingRules;
+
+	@Column(name = "scoring_rules", columnDefinition = "text")
+	private String scoringRules;
+
+	@Column(name = "required", nullable = false)
+	private boolean required = true;
+
+	@Column(name = "status", length = 30)
+	private String status = "PUBLISHED";
+
+	@Column(name = "source_page", length = 50)
+	private String sourcePage;
+
+	@Column(name = "canonical_alias", length = 64)
+	private String canonicalAlias;
+
 	@Enumerated(EnumType.STRING)
 	@Column(name = "clinical_review_status", nullable = false, length = 30)
 	private ClinicalReviewStatus clinicalReviewStatus;
@@ -161,6 +185,90 @@ public class Question {
 
 	public ClinicalReviewStatus getClinicalReviewStatus() {
 		return clinicalReviewStatus;
+	}
+
+	public void setClinicalReviewStatus(ClinicalReviewStatus clinicalReviewStatus) {
+		this.clinicalReviewStatus = clinicalReviewStatus;
+	}
+
+	public String getQuestionType() {
+		return questionType;
+	}
+
+	public void setQuestionType(String questionType) {
+		this.questionType = questionType;
+	}
+
+	public String getAllowedResponses() {
+		return allowedResponses;
+	}
+
+	public void setAllowedResponses(String allowedResponses) {
+		this.allowedResponses = allowedResponses;
+	}
+
+	public String getBranchingRules() {
+		return branchingRules;
+	}
+
+	public void setBranchingRules(String branchingRules) {
+		this.branchingRules = branchingRules;
+	}
+
+	public String getScoringRules() {
+		return scoringRules;
+	}
+
+	public void setScoringRules(String scoringRules) {
+		this.scoringRules = scoringRules;
+	}
+
+	public boolean isRequired() {
+		return required;
+	}
+
+	public void setRequired(boolean required) {
+		this.required = required;
+	}
+
+	public String getStatus() {
+		return status != null ? status : "PUBLISHED";
+	}
+
+	public void setStatus(String status) {
+		this.status = status;
+	}
+
+	public String getSourcePage() {
+		return sourcePage;
+	}
+
+	public void setSourcePage(String sourcePage) {
+		this.sourcePage = sourcePage;
+	}
+
+	public String getCanonicalAlias() {
+		return canonicalAlias;
+	}
+
+	public void setCanonicalAlias(String canonicalAlias) {
+		this.canonicalAlias = canonicalAlias;
+	}
+
+	public void setOriginalText(String originalText) {
+		this.originalText = originalText;
+	}
+
+	public void setPrimaryDomain(String primaryDomain) {
+		this.primaryDomain = primaryDomain;
+	}
+
+	public void setCanonicalQuestionId(String canonicalQuestionId) {
+		this.canonicalQuestionId = canonicalQuestionId;
+	}
+
+	public void approve() {
+		this.clinicalReviewStatus = ClinicalReviewStatus.APPROVED;
 	}
 
 	public Instant getCreatedAt() {

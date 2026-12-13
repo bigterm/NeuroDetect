@@ -56,6 +56,9 @@ public class AssessmentService {
 	private final Environment environment;
 	private final EntityManager entityManager;
 
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	private org.springframework.context.ApplicationEventPublisher eventPublisher;
+
 	public AssessmentService(
 			AssessmentRepository assessmentRepository,
 			AssessmentResponseRepository responseRepository,
@@ -87,7 +90,8 @@ public class AssessmentService {
 
 	@Transactional
 	public StartAssessmentResponse startAssessment(StartAssessmentRequest request) {
-		RoutingPolicy policy = policyProvider.currentPolicy();
+		RoutingPolicy policy = policyProvider.currentPolicy(request.questionnaireCode());
+		validateRequestedQuestionnaireVersion(policy, request.questionnaireVersion());
 		verifyPolicyMayRun(policy);
 		Map<String, Integer> questionnaireVersions = validateAndPinQuestionnaires(policy);
 
@@ -115,6 +119,20 @@ public class AssessmentService {
 				assessment.getClinicalPolicyStatus(),
 				pinnedQuestionnaires(assessment),
 				assessment.getOptimisticLockVersion());
+	}
+
+	private void validateRequestedQuestionnaireVersion(RoutingPolicy policy, Integer requestedVersion) {
+		if (requestedVersion == null) {
+			return;
+		}
+		boolean matchesPinnedVersion = !policy.questions().isEmpty() && policy.questions().stream()
+				.allMatch(question -> question.reference().questionnaireVersion() == requestedVersion);
+		if (!matchesPinnedVersion) {
+			throw new ApiException(
+					"QUESTIONNAIRE_VERSION_CHANGED",
+					"The published questionnaire changed. Reload the screening instruments and try again.",
+					HttpStatus.CONFLICT);
+		}
 	}
 
 	@Transactional(readOnly = true)
@@ -412,7 +430,31 @@ public class AssessmentService {
 				sha256(payload),
 				submittedAt);
 		snapshotRepository.saveAndFlush(snapshot);
+
+		if (eventPublisher != null) {
+			eventPublisher.publishEvent(new in.neurodetect.assessment.cases.AssessmentSubmittedEvent(
+					assessment.getId(),
+					snapshot.getSnapshotSha256().substring(0, 16).toUpperCase(),
+					assessment.getParticipantReference(),
+					submittedAt));
+		}
+
 		return submissionResponse(assessment, snapshot);
+	}
+
+	@Transactional(readOnly = true)
+	public AssessmentSnapshotView getSnapshot(UUID assessmentId) {
+		AssessmentSnapshot snapshot = snapshotRepository.findByAssessmentId(assessmentId)
+				.orElseThrow(() -> new ApiException(
+						"SNAPSHOT_NOT_FOUND",
+						"No immutable snapshot exists for this assessment.",
+						HttpStatus.NOT_FOUND));
+		return new AssessmentSnapshotView(
+				snapshot.getId(),
+				snapshot.getAssessmentId(),
+				snapshot.getSnapshotPayload(),
+				snapshot.getSnapshotSha256(),
+				snapshot.getCreatedAt());
 	}
 
 	@Transactional(readOnly = true)

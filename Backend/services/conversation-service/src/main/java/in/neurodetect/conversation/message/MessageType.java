@@ -1,0 +1,14 @@
+package in.neurodetect.conversation.message;
+
+public enum MessageType {
+	WELCOME,
+	INTAKE_QUESTION,
+	INTAKE_RESPONSE,
+	QUESTION,
+	USER_ANSWER,
+	CLARIFICATION,
+	SYSTEM_NOTICE,
+	COMPLETION_NOTICE,
+	USER_COMMAND,
+	CANDIDATE_PROPOSAL
+}

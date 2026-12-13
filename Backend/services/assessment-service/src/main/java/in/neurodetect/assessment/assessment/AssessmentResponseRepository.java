@@ -27,5 +27,10 @@ public interface AssessmentResponseRepository extends JpaRepository<AssessmentRe
 			UUID answerId,
 			ResponseRecordStatus recordStatus);
 
+	Optional<AssessmentResponse> findFirstByAssessmentIdAndQuestionIdAndRecordStatus(
+			UUID assessmentId,
+			String questionId,
+			ResponseRecordStatus recordStatus);
+
 	long countByAssessmentIdAndRecordStatus(UUID assessmentId, ResponseRecordStatus recordStatus);
 }

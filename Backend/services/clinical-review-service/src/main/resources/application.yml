@@ -1,0 +1,44 @@
+server:
+  port: ${CLINICAL_REVIEW_PORT:8087}
+  address: ${CLINICAL_REVIEW_SERVER_ADDRESS:127.0.0.1}
+  error:
+    include-message: never
+    include-stacktrace: never
+
+spring:
+  application:
+    name: clinical-review-service
+  datasource:
+    url: ${CLINICAL_REVIEW_DB_URL:jdbc:postgresql://${CLINICAL_REVIEW_DB_HOST:127.0.0.1}:${CLINICAL_REVIEW_DB_PORT:5432}/${CLINICAL_REVIEW_DB_NAME:clinical_review_db}}
+    username: ${CLINICAL_REVIEW_DB_USERNAME:${CLINICAL_REVIEW_DB_USER:postgres}}
+    password: ${CLINICAL_REVIEW_DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://127.0.0.1:8080/realms/neurodetect}
+
+neurodetect:
+  internal:
+    api-key: ${INTERNAL_API_KEY:case-service-internal-secret-2026}
+  services:
+    case-url: ${CASE_MANAGEMENT_SERVICE_URL:http://127.0.0.1:8085}
+    assessment-url: ${ASSESSMENT_SERVICE_URL:http://127.0.0.1:8082}
+    identity-url: ${IDENTITY_SERVICE_URL:http://127.0.0.1:8084}
+    report-url: ${REPORT_SERVICE_URL:http://127.0.0.1:8086}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

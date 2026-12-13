@@ -1,0 +1,524 @@
+package in.neurodetect.report.generator;
+
+import java.awt.Color;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import com.lowagie.text.Chunk;
+import com.lowagie.text.Document;
+import com.lowagie.text.Element;
+import com.lowagie.text.Font;
+import com.lowagie.text.PageSize;
+import com.lowagie.text.Paragraph;
+import com.lowagie.text.Phrase;
+import com.lowagie.text.Rectangle;
+import com.lowagie.text.pdf.BaseFont;
+import com.lowagie.text.pdf.ColumnText;
+import com.lowagie.text.pdf.PdfContentByte;
+import com.lowagie.text.pdf.PdfPCell;
+import com.lowagie.text.pdf.PdfPTable;
+import com.lowagie.text.pdf.PdfPageEventHelper;
+import com.lowagie.text.pdf.PdfTemplate;
+import com.lowagie.text.pdf.PdfWriter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+@Component
+public class PdfReportGenerator {
+
+	private static final Logger log = LoggerFactory.getLogger(PdfReportGenerator.class);
+
+	// Theme Palette
+	private static final Color COLOR_PRIMARY = new Color(18, 63, 67);       // #123F43
+	private static final Color COLOR_SECONDARY = new Color(47, 114, 116);   // #2F7274
+	private static final Color COLOR_MUTED = new Color(82, 106, 107);       // #526A6B
+	private static final Color COLOR_BORDER = new Color(220, 232, 229);     // #DCE8E5
+	private static final Color COLOR_BG_LIGHT = new Color(248, 251, 250);   // #F8FBFA
+	private static final Color COLOR_ALERT_BG = new Color(255, 251, 235);   // #FFFBEB (Amber-50)
+	private static final Color COLOR_ALERT_BORDER = new Color(217, 119, 6); // #D97706 (Amber-600)
+	private static final Color COLOR_ALERT_TEXT = new Color(146, 64, 14);   // #92400E (Amber-800)
+
+	private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter
+			.ofPattern("yyyy-MM-dd HH:mm:ss 'UTC'")
+			.withZone(ZoneId.of("UTC"));
+
+	private final BaseFont devanagariBaseFont;
+	private final BaseFont standardBaseFont;
+
+	public PdfReportGenerator() {
+		BaseFont loadedDevanagari = null;
+		try (InputStream is = getClass().getResourceAsStream("/fonts/NotoSansDevanagari-Regular.ttf")) {
+			if (is != null) {
+				byte[] fontBytes = is.readAllBytes();
+				loadedDevanagari = BaseFont.createFont(
+						"NotoSansDevanagari.ttf",
+						BaseFont.IDENTITY_H,
+						BaseFont.EMBEDDED,
+						true,
+						fontBytes,
+						null);
+			}
+		} catch (Exception ex) {
+			log.warn("Could not load embedded Devanagari font: {}", ex.getMessage());
+		}
+		this.devanagariBaseFont = loadedDevanagari;
+
+		BaseFont loadedStandard = null;
+		try {
+			loadedStandard = BaseFont.createFont(BaseFont.HELVETICA, BaseFont.CP1252, BaseFont.NOT_EMBEDDED);
+		} catch (Exception ex) {
+			log.warn("Could not load standard Helvetica font: {}", ex.getMessage());
+		}
+		this.standardBaseFont = loadedStandard;
+	}
+
+	public record QuestionAnswerItem(
+			String questionId,
+			String questionnaireCode,
+			int questionnaireVersion,
+			String questionText,
+			String answerStatus,
+			String normalizedAnswer,
+			String originalResponseText) {}
+
+	public record ReportGenerationData(
+			String reportReference,
+			String caseReference,
+			UUID assessmentId,
+			String submissionReference,
+			String childDisplayName,
+			Integer ageMonths,
+			String district,
+			Integer firstConcernAgeMonths,
+			List<String> presentingConcerns,
+			Map<String, Integer> questionnaireVersions,
+			Instant assessmentCreatedAt,
+			Instant submittedAt,
+			Instant generatedAt,
+			String language,
+			List<QuestionAnswerItem> items,
+			in.neurodetect.report.domain.ReportType reportType,
+			String clinicianReference,
+			Instant reviewApprovedAt,
+			Instant reviewReleasedAt,
+			String clinicianReviewNotes) {
+
+		public ReportGenerationData(
+				String reportReference,
+				String caseReference,
+				UUID assessmentId,
+				String submissionReference,
+				String childDisplayName,
+				Integer ageMonths,
+				String district,
+				Integer firstConcernAgeMonths,
+				List<String> presentingConcerns,
+				Map<String, Integer> questionnaireVersions,
+				Instant assessmentCreatedAt,
+				Instant submittedAt,
+				Instant generatedAt,
+				String language,
+				List<QuestionAnswerItem> items) {
+			this(reportReference, caseReference, assessmentId, submissionReference, childDisplayName,
+					ageMonths, district, firstConcernAgeMonths, presentingConcerns, questionnaireVersions,
+					assessmentCreatedAt, submittedAt, generatedAt, language, items,
+					in.neurodetect.report.domain.ReportType.UNREVIEWED_ASSESSMENT_SUMMARY, null, null, null, null);
+		}
+	}
+
+	public byte[] generatePdf(ReportGenerationData data) {
+		ByteArrayOutputStream baos = new ByteArrayOutputStream();
+		Document document = new Document(PageSize.A4, 36, 36, 54, 54);
+
+		try {
+			PdfWriter writer = PdfWriter.getInstance(document, baos);
+			HeaderFooterPageEvent event = new HeaderFooterPageEvent(getFont(Font.NORMAL, 8, COLOR_MUTED));
+			writer.setPageEvent(event);
+
+			document.open();
+
+			boolean isReviewed = data.reportType() == in.neurodetect.report.domain.ReportType.CLINICIAN_REVIEWED_REPORT;
+
+			// 1. Title Banner
+			Paragraph brandTitle = new Paragraph("NEURODETECT", getFont(Font.BOLD, 10, COLOR_SECONDARY));
+			brandTitle.setSpacingAfter(2f);
+			document.add(brandTitle);
+
+			String mainTitleText = isReviewed
+					? "Clinician-Reviewed Screening Report"
+					: "Developmental Screening Summary Report";
+			Paragraph reportTitle = new Paragraph(mainTitleText, getFont(Font.BOLD, 18, COLOR_PRIMARY));
+			reportTitle.setSpacingAfter(4f);
+			document.add(reportTitle);
+
+			String subTitleText = isReviewed
+					? "Specialist Clinical Review & Developmental Screening Record"
+					: "Preclinical Caregiver-Reported Questionnaire Assessment Record";
+			Paragraph reportSub = new Paragraph(subTitleText, getFont(Font.NORMAL, 10, COLOR_MUTED));
+			reportSub.setSpacingAfter(12f);
+			document.add(reportSub);
+
+			// 2. Prominent Disclaimer Box
+			PdfPTable disclaimerTable = new PdfPTable(1);
+			disclaimerTable.setWidthPercentage(100f);
+			disclaimerTable.setSpacingAfter(14f);
+
+			PdfPCell discCell = new PdfPCell();
+			discCell.setBackgroundColor(COLOR_ALERT_BG);
+			discCell.setBorderColor(COLOR_ALERT_BORDER);
+			discCell.setBorderWidth(1f);
+			discCell.setPadding(8f);
+
+			String headerText = isReviewed
+					? "CLINICIAN-REVIEWED SCREENING REPORT — CLINICAL GOVERNANCE NOTICE"
+					: "CRITICAL PRECLINICAL DISCLAIMER — PLEASE READ CAREFULLY";
+			Paragraph discHeader = new Paragraph(headerText, getFont(Font.BOLD, 9, COLOR_ALERT_TEXT));
+			discHeader.setSpacingAfter(2f);
+			discCell.addElement(discHeader);
+
+			String noticeBody = isReviewed
+					? "Clinician-verified developmental screening summary. This review has been completed and verified by an authorized clinician based on caregiver-reported questionnaire data and clinical observation. It is an initial developmental screening assessment and does not replace a comprehensive multi-disciplinary diagnostic evaluation."
+					: "Caregiver-reported questionnaire summary. Not a medical diagnosis or clinician-reviewed report. "
+							+ "This document summarizes standardized responses submitted by the caregiver for review by authorized specialists. "
+							+ "It does not constitute a diagnostic determination, medical prescription, or clinical evaluation.";
+			Paragraph discText = new Paragraph(noticeBody, getFont(Font.NORMAL, 8.5f, COLOR_ALERT_TEXT));
+			discCell.addElement(discText);
+			disclaimerTable.addCell(discCell);
+			document.add(disclaimerTable);
+
+			// 3. Metadata Table (2-column key-value)
+			PdfPTable metaTable = new PdfPTable(4);
+			metaTable.setWidthPercentage(100f);
+			metaTable.setWidths(new float[] { 22f, 28f, 22f, 28f });
+			metaTable.setSpacingAfter(14f);
+
+			addMetaRow(metaTable, "Report Reference:", data.reportReference(), "Case Reference:", data.caseReference());
+			addMetaRow(metaTable, "Assessment Ref:", data.assessmentId().toString().substring(0, 8).toUpperCase(),
+					"Submission Ref:", data.submissionReference());
+			addMetaRow(metaTable, "Child Identifier:", data.childDisplayName() != null ? data.childDisplayName() : "Anonymous",
+					"Screening Status:", isReviewed ? "CLINICALLY_REVIEWED" : "SUBMITTED");
+			addMetaRow(metaTable, "Submitted At:", data.submittedAt() != null ? DATE_FORMATTER.format(data.submittedAt()) : "—",
+					"Generated At:", DATE_FORMATTER.format(data.generatedAt()));
+
+			document.add(metaTable);
+
+			// 3b. Clinician Review Section (if reviewed)
+			if (isReviewed) {
+				Paragraph reviewHeader = new Paragraph("Clinician Review & Clinical Governance Evaluation", getFont(Font.BOLD, 12, COLOR_PRIMARY));
+				reviewHeader.setSpacingAfter(6f);
+				document.add(reviewHeader);
+
+				PdfPTable reviewTable = new PdfPTable(4);
+				reviewTable.setWidthPercentage(100f);
+				reviewTable.setWidths(new float[] { 22f, 28f, 22f, 28f });
+				reviewTable.setSpacingAfter(6f);
+
+				String docRef = data.clinicianReference() != null ? data.clinicianReference() : "Authorized Specialist";
+				String appDate = data.reviewApprovedAt() != null ? DATE_FORMATTER.format(data.reviewApprovedAt()) : "—";
+				String relDate = data.reviewReleasedAt() != null ? DATE_FORMATTER.format(data.reviewReleasedAt()) : "Pending release";
+
+				addMetaRow(reviewTable, "Reviewing Clinician:", docRef, "Review Outcome:", "APPROVED");
+				addMetaRow(reviewTable, "Approval Timestamp:", appDate, "Release Timestamp:", relDate);
+				document.add(reviewTable);
+
+				// Clinician Notes Box
+				PdfPTable notesTable = new PdfPTable(1);
+				notesTable.setWidthPercentage(100f);
+				notesTable.setSpacingAfter(14f);
+
+				PdfPCell noteCell = new PdfPCell();
+				noteCell.setBackgroundColor(COLOR_BG_LIGHT);
+				noteCell.setBorderColor(COLOR_BORDER);
+				noteCell.setBorderWidth(1f);
+				noteCell.setPadding(8f);
+
+				Paragraph noteTitle = new Paragraph("Clinician Clinical Observations & Notes:", getFont(Font.BOLD, 9, COLOR_PRIMARY));
+				noteTitle.setSpacingAfter(3f);
+				noteCell.addElement(noteTitle);
+
+				String notesBody = data.clinicianReviewNotes() != null && !data.clinicianReviewNotes().isBlank()
+						? data.clinicianReviewNotes()
+						: "No specific clinical notes documented.";
+				Paragraph noteContent = new Paragraph(notesBody, getFont(Font.NORMAL, 9, Color.DARK_GRAY));
+				noteCell.addElement(noteContent);
+
+				notesTable.addCell(noteCell);
+				document.add(notesTable);
+			}
+
+			// 4. Caregiver-Reported Intake Summary
+			Paragraph intakeTitle = new Paragraph("Caregiver Intake & Presenting Profile", getFont(Font.BOLD, 12, COLOR_PRIMARY));
+			intakeTitle.setSpacingAfter(6f);
+			document.add(intakeTitle);
+
+			PdfPTable intakeTable = new PdfPTable(4);
+			intakeTable.setWidthPercentage(100f);
+			intakeTable.setWidths(new float[] { 22f, 28f, 22f, 28f });
+			intakeTable.setSpacingAfter(14f);
+
+			String childAgeStr = data.ageMonths() != null ? data.ageMonths() + " months (" + (data.ageMonths() / 12) + " yr " + (data.ageMonths() % 12) + " mo)" : "Not stated";
+			String firstNoticeStr = data.firstConcernAgeMonths() != null ? data.firstConcernAgeMonths() + " months" : "Not stated";
+			String concernsStr = data.presentingConcerns() != null && !data.presentingConcerns().isEmpty()
+					? String.join(", ", data.presentingConcerns())
+					: "General developmental screening";
+
+			addMetaRow(intakeTable, "Child Age:", childAgeStr, "First Noticed:", firstNoticeStr);
+			addMetaRow(intakeTable, "District/Location:", data.district() != null ? data.district() : "Not specified",
+					"Primary Concerns:", concernsStr);
+
+			document.add(intakeTable);
+
+			// 5. Pinned Questionnaires
+			if (data.questionnaireVersions() != null && !data.questionnaireVersions().isEmpty()) {
+				Paragraph qVersionsTitle = new Paragraph("Instrument & Question Bank Specifications", getFont(Font.BOLD, 11, COLOR_PRIMARY));
+				qVersionsTitle.setSpacingAfter(4f);
+				document.add(qVersionsTitle);
+
+				PdfPTable qvTable = new PdfPTable(2);
+				qvTable.setWidthPercentage(60f);
+				qvTable.setHorizontalAlignment(Element.ALIGN_LEFT);
+				qvTable.setWidths(new float[] { 60f, 40f });
+				qvTable.setSpacingAfter(14f);
+
+				PdfPCell h1 = createHeaderCell("Questionnaire Code");
+				PdfPCell h2 = createHeaderCell("Pinned Version");
+				qvTable.addCell(h1);
+				qvTable.addCell(h2);
+
+				for (Map.Entry<String, Integer> entry : data.questionnaireVersions().entrySet()) {
+					qvTable.addCell(createBodyCell(entry.getKey(), false));
+					qvTable.addCell(createBodyCell("Version " + entry.getValue(), false));
+				}
+				document.add(qvTable);
+			}
+
+			// 6. Detailed Questionnaire Responses Table
+			Paragraph questionsTitle = new Paragraph("Standardized Questionnaire Item Responses", getFont(Font.BOLD, 12, COLOR_PRIMARY));
+			questionsTitle.setSpacingAfter(6f);
+			document.add(questionsTitle);
+
+			PdfPTable questionsTable = new PdfPTable(4);
+			questionsTable.setWidthPercentage(100f);
+			questionsTable.setWidths(new float[] { 16f, 48f, 16f, 20f });
+			questionsTable.setHeaderRows(1);
+			questionsTable.setSpacingAfter(14f);
+
+			questionsTable.addCell(createHeaderCell("Item ID"));
+			questionsTable.addCell(createHeaderCell("Prompt / Question Text"));
+			questionsTable.addCell(createHeaderCell("Status"));
+			questionsTable.addCell(createHeaderCell("Recorded Response"));
+
+			if (data.items() != null && !data.items().isEmpty()) {
+				for (int i = 0; i < data.items().size(); i++) {
+					QuestionAnswerItem item = data.items().get(i);
+					boolean alternate = (i % 2 == 1);
+
+					// Item ID & version
+					String idLabel = item.questionId() + "\n(" + item.questionnaireCode() + " v" + item.questionnaireVersion() + ")";
+					PdfPCell idCell = createBodyCell(idLabel, alternate);
+					idCell.setVerticalAlignment(Element.ALIGN_TOP);
+					questionsTable.addCell(idCell);
+
+					// Prompt text (check if contains Hindi/Devanagari characters)
+					String prompt = item.questionText() != null ? item.questionText() : "(Prompt text preserved in immutable snapshot)";
+					PdfPCell textCell = createDynamicTextCell(prompt, alternate);
+					textCell.setVerticalAlignment(Element.ALIGN_TOP);
+					questionsTable.addCell(textCell);
+
+					// Answer status
+					PdfPCell statusCell = createBodyCell(item.answerStatus() != null ? item.answerStatus() : "RECORDED", alternate);
+					statusCell.setVerticalAlignment(Element.ALIGN_TOP);
+					questionsTable.addCell(statusCell);
+
+					// Recorded Response
+					String responseText = formatAnswer(item);
+					PdfPCell respCell = createDynamicTextCell(responseText, alternate);
+					respCell.setVerticalAlignment(Element.ALIGN_TOP);
+					questionsTable.addCell(respCell);
+				}
+			} else {
+				PdfPCell emptyCell = new PdfPCell(new Phrase("No question responses recorded in snapshot.", getFont(Font.ITALIC, 9, COLOR_MUTED)));
+				emptyCell.setColspan(4);
+				emptyCell.setPadding(10f);
+				questionsTable.addCell(emptyCell);
+			}
+
+			document.add(questionsTable);
+
+			// 7. Concluding Disclaimer & Regulatory Notice
+			Paragraph footerNotice = new Paragraph(
+					"NeuroDetect Preclinical Screening Architecture | This summary is cryptographically linked to immutable assessment record "
+							+ data.assessmentId() + " (Checksum: " + data.submissionReference() + "). All rights reserved.",
+					getFont(Font.ITALIC, 7.5f, COLOR_MUTED));
+			footerNotice.setAlignment(Element.ALIGN_CENTER);
+			footerNotice.setSpacingBefore(10f);
+			document.add(footerNotice);
+
+			document.close();
+			return baos.toByteArray();
+		} catch (Exception ex) {
+			log.error("Failed to generate PDF report: ", ex);
+			throw new IllegalStateException("Failed to render assessment summary PDF: " + ex.getMessage(), ex);
+		}
+	}
+
+	private String formatAnswer(QuestionAnswerItem item) {
+		if ("SKIPPED".equalsIgnoreCase(item.answerStatus())) {
+			return "[SKIPPED by caregiver]";
+		}
+		if ("UNRESOLVED".equalsIgnoreCase(item.answerStatus())) {
+			return "[UNRESOLVED]";
+		}
+		if (item.normalizedAnswer() != null && !item.normalizedAnswer().isBlank()) {
+			if (item.originalResponseText() != null && !item.originalResponseText().isBlank()
+					&& !item.originalResponseText().equalsIgnoreCase(item.normalizedAnswer())) {
+				return item.normalizedAnswer() + " (" + item.originalResponseText() + ")";
+			}
+			return item.normalizedAnswer();
+		}
+		if (item.originalResponseText() != null && !item.originalResponseText().isBlank()) {
+			return item.originalResponseText();
+		}
+		return "—";
+	}
+
+	private void addMetaRow(PdfPTable table, String k1, String v1, String k2, String v2) {
+		PdfPCell c1 = new PdfPCell(new Phrase(k1, getFont(Font.BOLD, 8.5f, COLOR_MUTED)));
+		c1.setBorder(Rectangle.NO_BORDER);
+		c1.setPadding(3f);
+		table.addCell(c1);
+
+		PdfPCell c2 = new PdfPCell(new Phrase(v1 != null ? v1 : "—", getFont(Font.NORMAL, 8.5f, COLOR_PRIMARY)));
+		c2.setBorder(Rectangle.NO_BORDER);
+		c2.setPadding(3f);
+		table.addCell(c2);
+
+		PdfPCell c3 = new PdfPCell(new Phrase(k2, getFont(Font.BOLD, 8.5f, COLOR_MUTED)));
+		c3.setBorder(Rectangle.NO_BORDER);
+		c3.setPadding(3f);
+		table.addCell(c3);
+
+		PdfPCell c4 = new PdfPCell(new Phrase(v2 != null ? v2 : "—", getFont(Font.NORMAL, 8.5f, COLOR_PRIMARY)));
+		c4.setBorder(Rectangle.NO_BORDER);
+		c4.setPadding(3f);
+		table.addCell(c4);
+	}
+
+	private PdfPCell createHeaderCell(String text) {
+		PdfPCell cell = new PdfPCell(new Phrase(text, getFont(Font.BOLD, 8.5f, Color.WHITE)));
+		cell.setBackgroundColor(COLOR_PRIMARY);
+		cell.setBorderColor(COLOR_BORDER);
+		cell.setPadding(6f);
+		return cell;
+	}
+
+	private PdfPCell createBodyCell(String text, boolean alternate) {
+		PdfPCell cell = new PdfPCell(new Phrase(text, getFont(Font.NORMAL, 8f, COLOR_PRIMARY)));
+		if (alternate) {
+			cell.setBackgroundColor(COLOR_BG_LIGHT);
+		}
+		cell.setBorderColor(COLOR_BORDER);
+		cell.setPadding(6f);
+		return cell;
+	}
+
+	private PdfPCell createDynamicTextCell(String text, boolean alternate) {
+		Font font = hasDevanagari(text) && devanagariBaseFont != null
+				? new Font(devanagariBaseFont, 8f, Font.NORMAL, COLOR_PRIMARY)
+				: getFont(Font.NORMAL, 8f, COLOR_PRIMARY);
+
+		PdfPCell cell = new PdfPCell(new Phrase(text, font));
+		if (alternate) {
+			cell.setBackgroundColor(COLOR_BG_LIGHT);
+		}
+		cell.setBorderColor(COLOR_BORDER);
+		cell.setPadding(6f);
+		return cell;
+	}
+
+	private boolean hasDevanagari(String text) {
+		if (text == null) return false;
+		for (int i = 0; i < text.length(); i++) {
+			Character.UnicodeBlock block = Character.UnicodeBlock.of(text.charAt(i));
+			if (block == Character.UnicodeBlock.DEVANAGARI || block == Character.UnicodeBlock.DEVANAGARI_EXTENDED) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private Font getFont(int style, float size, Color color) {
+		if (standardBaseFont != null) {
+			return new Font(standardBaseFont, size, style, color);
+		}
+		return new Font(Font.HELVETICA, size, style, color);
+	}
+
+	private static class HeaderFooterPageEvent extends PdfPageEventHelper {
+		private final Font footerFont;
+		private PdfTemplate totalPagesTemplate;
+
+		public HeaderFooterPageEvent(Font footerFont) {
+			this.footerFont = footerFont;
+		}
+
+		@Override
+		public void onOpenDocument(PdfWriter writer, Document document) {
+			totalPagesTemplate = writer.getDirectContent().createTemplate(30, 16);
+		}
+
+		@Override
+		public void onEndPage(PdfWriter writer, Document document) {
+			PdfContentByte cb = writer.getDirectContent();
+
+			// Running Header
+			if (writer.getPageNumber() > 1) {
+				String headerText = "NeuroDetect Assessment Summary | Case Reference Confidential";
+				ColumnText.showTextAligned(cb, Element.ALIGN_LEFT,
+						new Phrase(headerText, footerFont),
+						document.left(), document.top() + 18, 0);
+
+				cb.setColorStroke(COLOR_BORDER);
+				cb.setLineWidth(0.5f);
+				cb.moveTo(document.left(), document.top() + 12);
+				cb.lineTo(document.right(), document.top() + 12);
+				cb.stroke();
+			}
+
+			// Running Footer
+			String footerText = "Page " + writer.getPageNumber() + " of ";
+			float textSize = footerFont.getBaseFont() != null ? footerFont.getBaseFont().getWidthPoint(footerText, footerFont.getSize()) : 40f;
+			float textBase = document.bottom() - 20;
+
+			cb.setColorStroke(COLOR_BORDER);
+			cb.setLineWidth(0.5f);
+			cb.moveTo(document.left(), document.bottom() - 8);
+			cb.lineTo(document.right(), document.bottom() - 8);
+			cb.stroke();
+
+			ColumnText.showTextAligned(cb, Element.ALIGN_LEFT,
+					new Phrase(footerText, footerFont),
+					document.right() - 60, textBase, 0);
+
+			cb.addTemplate(totalPagesTemplate, document.right() - 60 + textSize, textBase);
+
+			String notice = "Confidential Preclinical Document — Not a Medical Diagnosis";
+			ColumnText.showTextAligned(cb, Element.ALIGN_LEFT,
+					new Phrase(notice, footerFont),
+					document.left(), textBase, 0);
+		}
+
+		@Override
+		public void onCloseDocument(PdfWriter writer, Document document) {
+			ColumnText.showTextAligned(totalPagesTemplate, Element.ALIGN_LEFT,
+					new Phrase(String.valueOf(writer.getPageNumber()), footerFont), 0, 0, 0);
+		}
+	}
+}

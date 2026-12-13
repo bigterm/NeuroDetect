@@ -1,10 +1,9 @@
 package in.neurodetect.conversation;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
+import in.neurodetect.conversation.support.PostgreSqlIntegrationTest;
 
-@SpringBootTest
-class ConversationApplicationTests {
+class ConversationApplicationTests extends PostgreSqlIntegrationTest {
 
 	@Test
 	void contextLoads() {

@@ -1,9 +1,40 @@
+# Build & IDE
 **/target/
 **/.idea/
 **/.vscode/
 **/.mvn/timing.properties
+*.tsbuildinfo
+
+# Node / Next.js / Playwright
+**/node_modules/
+**/.next/
+**/playwright-report/
+**/test-results/
+
+# Python
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+*.pyc
+
+# Environment & Secrets
 .env
-*.env
-*.log
+.env.local
+.env.*.local
+!.env.example
+!.env.production.example
+compose.yaml
+
+# OS & Local Runtime
 .DS_Store
 **/.DS_Store
+*.log
+logs/
+*.pid
+storage/
+**/storage/
+*.pdf
+
+scripts/
+start.sh
+stop.sh

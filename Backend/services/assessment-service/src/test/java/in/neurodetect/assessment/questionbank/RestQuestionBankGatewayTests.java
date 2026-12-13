@@ -22,6 +22,8 @@ class RestQuestionBankGatewayTests {
 	private static final QuestionReference REFERENCE = new QuestionReference(
 			"TEST-Q-001", "TEST_BANK", 1);
 	private static final String MANIFEST_PATH = "/api/v1/service/questionnaires";
+	private static final String QUESTION_LIST_PATH =
+			"/api/v1/service/questionnaires/TEST_BANK/versions/1/questions";
 	private static final String QUESTION_PATH =
 			"/api/v1/service/questionnaires/TEST_BANK/versions/1/questions/TEST-Q-001";
 
@@ -79,6 +81,33 @@ class RestQuestionBankGatewayTests {
 				.containsExactly(new PublishedQuestionnaire("TEST_BANK", 1));
 		assertThat(gateway.getQuestion(REFERENCE, "en").contentStatus())
 				.isEqualTo("SYNTHETIC_TEST_ONLY");
+	}
+
+	@Test
+	void listsOnlyApprovedQuestionsFromTheRequestedPublishedVersion() {
+		server.createContext(QUESTION_LIST_PATH, exchange -> respond(exchange, 200, """
+				{
+				  "questionnaireCode":"TEST_BANK",
+				  "version":1,
+				  "language":"en",
+				  "page":0,
+				  "size":15,
+				  "totalElements":1,
+				  "totalPages":1,
+				  "questions":[{
+				    "questionId":"TEST-Q-001",
+				    "sourceQuestionNumber":1,
+				    "displayOrder":10,
+				    "primaryDomain":"INATTENTION",
+				    "text":"Approved question",
+				    "responseFormat":"SINGLE_CHOICE",
+				    "clinicalReviewStatus":"APPROVED"
+				  }]
+				}
+				"""));
+
+		assertThat(gateway(Duration.ofSeconds(1)).listPublishedQuestions("TEST_BANK", 1, 15))
+				.containsExactly(new PublishedQuestion("TEST-Q-001", 10, "INATTENTION", "SINGLE_CHOICE"));
 	}
 
 	@Test

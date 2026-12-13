@@ -42,6 +42,9 @@ public class QuestionnaireVersion {
 	@Column(columnDefinition = "text")
 	private String notes;
 
+	@Column(name = "scoring_config", columnDefinition = "text")
+	private String scoringConfig;
+
 	protected QuestionnaireVersion() {
 	}
 
@@ -84,6 +87,21 @@ public class QuestionnaireVersion {
 		}
 		status = QuestionnaireVersionStatus.PUBLISHED;
 		publishedAt = Objects.requireNonNull(publicationTime, "publicationTime");
+	}
+
+	public void archive() {
+		if (status != QuestionnaireVersionStatus.PUBLISHED) {
+			throw new IllegalStateException("Only a published questionnaire version can be archived");
+		}
+		status = QuestionnaireVersionStatus.ARCHIVED;
+	}
+
+	public String getScoringConfig() {
+		return scoringConfig;
+	}
+
+	public void setScoringConfig(String scoringConfig) {
+		this.scoringConfig = scoringConfig;
 	}
 
 	public UUID getId() {

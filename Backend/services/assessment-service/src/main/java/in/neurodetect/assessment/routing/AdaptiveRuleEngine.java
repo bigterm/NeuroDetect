@@ -26,7 +26,9 @@ public class AdaptiveRuleEngine {
 			}
 		}
 
-		RoutingAnswer escalationAnswer = context.answers().get(policy.syntheticEscalationQuestionId());
+		RoutingAnswer escalationAnswer = policy.syntheticEscalationQuestionId() == null
+				? null
+				: context.answers().get(policy.syntheticEscalationQuestionId());
 		if (escalationAnswer != null && escalationAnswer.matches("YES")) {
 			return RoutingResult.withoutQuestion(
 					DecisionType.CLINICAL_ESCALATION_REQUIRED,
@@ -51,7 +53,9 @@ public class AdaptiveRuleEngine {
 
 		return RoutingResult.withoutQuestion(
 				DecisionType.ASSESSMENT_COMPLETED,
-				"ALL_SYNTHETIC_POLICY_REQUIREMENTS_MET");
+				policy.status() == PolicyStatus.SYNTHETIC_TEST_ONLY
+						? "ALL_SYNTHETIC_POLICY_REQUIREMENTS_MET"
+						: "ALL_POLICY_REQUIREMENTS_MET");
 	}
 
 	public List<PolicyQuestion> eligibleQuestions(AssessmentRoutingContext context, RoutingPolicy policy) {
@@ -60,6 +64,14 @@ public class AdaptiveRuleEngine {
 		}
 		return policy.questions().stream()
 				.filter(question -> question.isEligible(context))
+				.sorted(java.util.Comparator
+						.comparing((PolicyQuestion question) -> !question.requiredCore())
+						.thenComparing((PolicyQuestion question) ->
+								java.util.Collections.disjoint(
+										question.activatingConcerns(),
+										context.presentingConcerns()))
+								.thenComparingInt(PolicyQuestion::priority)
+								.thenComparing(question -> question.reference().questionId()))
 				.toList();
 	}
 

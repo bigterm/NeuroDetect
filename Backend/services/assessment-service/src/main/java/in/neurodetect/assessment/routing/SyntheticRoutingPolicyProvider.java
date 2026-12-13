@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile("(local | test | integration) & !production")
+@Profile("(test | integration) & !production")
 public class SyntheticRoutingPolicyProvider implements RoutingPolicyProvider {
 
 	public static final String POLICY_ID = "DEV-SYNTHETIC-ADAPTIVE";

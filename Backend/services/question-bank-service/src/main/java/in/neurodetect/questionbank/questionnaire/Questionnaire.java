@@ -34,6 +34,15 @@ public class Questionnaire {
 	@Column(name = "respondent_type", nullable = false, length = 30)
 	private RespondentType respondentType;
 
+	@Column(columnDefinition = "text")
+	private String description;
+
+	@Column(name = "minimum_age_months")
+	private Integer minimumAgeMonths;
+
+	@Column(name = "maximum_age_months")
+	private Integer maximumAgeMonths;
+
 	@Column(name = "created_at", nullable = false)
 	private Instant createdAt;
 
@@ -57,6 +66,21 @@ public class Questionnaire {
 			QuestionnaireCategory category,
 			RespondentType respondentType) {
 		return new Questionnaire(code, name, category, respondentType);
+	}
+
+	public static Questionnaire create(
+			String code,
+			String name,
+			String description,
+			QuestionnaireCategory category,
+			RespondentType respondentType,
+			Integer minimumAgeMonths,
+			Integer maximumAgeMonths) {
+		Questionnaire q = new Questionnaire(code, name, category, respondentType);
+		q.description = description;
+		q.minimumAgeMonths = minimumAgeMonths;
+		q.maximumAgeMonths = maximumAgeMonths;
+		return q;
 	}
 
 	@PrePersist
@@ -94,6 +118,30 @@ public class Questionnaire {
 
 	public RespondentType getRespondentType() {
 		return respondentType;
+	}
+
+	public String getDescription() {
+		return description;
+	}
+
+	public void setDescription(String description) {
+		this.description = description;
+	}
+
+	public Integer getMinimumAgeMonths() {
+		return minimumAgeMonths;
+	}
+
+	public void setMinimumAgeMonths(Integer minimumAgeMonths) {
+		this.minimumAgeMonths = minimumAgeMonths;
+	}
+
+	public Integer getMaximumAgeMonths() {
+		return maximumAgeMonths;
+	}
+
+	public void setMaximumAgeMonths(Integer maximumAgeMonths) {
+		this.maximumAgeMonths = maximumAgeMonths;
 	}
 
 	public Instant getCreatedAt() {

@@ -14,4 +14,10 @@ public interface AssessmentRepository extends JpaRepository<Assessment, UUID> {
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select assessment from Assessment assessment where assessment.id = :id")
 	Optional<Assessment> findByIdForUpdate(@Param("id") UUID id);
+
+	java.util.List<Assessment> findByParticipantReferenceOrderByCreatedAtDesc(UUID participantReference);
+
+	Optional<Assessment> findFirstByParticipantReferenceAndStatusInOrderByCreatedAtDesc(
+			UUID participantReference,
+			java.util.Collection<AssessmentStatus> statuses);
 }

@@ -1,26 +1,53 @@
 spring:
   application:
     name: assessment-service
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
   datasource:
-    url: ${ASSESSMENT_DB_URL}
-    username: ${ASSESSMENT_DB_USER}
-    password: ${ASSESSMENT_DB_PASSWORD}
+    url: ${ASSESSMENT_DB_URL:jdbc:postgresql://${ASSESSMENT_DB_HOST:127.0.0.1}:${ASSESSMENT_DB_PORT:5432}/${ASSESSMENT_DB_NAME:assessment_db}}
+    username: ${ASSESSMENT_DB_USERNAME:${ASSESSMENT_DB_USER:postgres}}
+    password: ${ASSESSMENT_DB_PASSWORD:}
   jpa:
     hibernate:
       ddl-auto: validate
     open-in-view: false
   flyway:
     enabled: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://127.0.0.1:8080/realms/neurodetect}
+          audiences:
+            - ${ASSESSMENT_TOKEN_AUDIENCE:assessment-service}
+            - identity-access-service
+            - conversation-service
+            - neurodetect-web
+            - account
+
+neurodetect:
+  security:
+    enabled: ${SECURITY_ENABLED:true}
+  internal:
+    assessment-service-key: ${ASSESSMENT_IDENTITY_SERVICE_KEY:${CASE_MANAGEMENT_SERVICE_KEY:case-service-internal-secret-2026}}
+  services:
+    identity-url: ${IDENTITY_SERVICE_URL:http://127.0.0.1:8084}
+
+case-management:
+  base-url: ${CASE_MANAGEMENT_BASE_URL:http://127.0.0.1:8085}
+  service-key: ${CASE_MANAGEMENT_SERVICE_KEY:case-service-internal-secret-2026}
+  enabled: ${CASE_MANAGEMENT_ENABLED:true}
 
 question-bank:
   base-url: ${QUESTION_BANK_BASE_URL:http://localhost:8081}
   connect-timeout: ${QUESTION_BANK_CONNECT_TIMEOUT:2s}
   read-timeout: ${QUESTION_BANK_READ_TIMEOUT:3s}
-  service-key: ${QUESTION_BANK_SERVICE_KEY:}
+  service-key: ${QUESTION_BANK_SERVICE_KEY:question-bank-internal-secret-2026}
   allow-synthetic-content: false
 
 server:
-  port: 8082
+  port: ${ASSESSMENT_PORT:8082}
+  address: ${ASSESSMENT_SERVER_ADDRESS:127.0.0.1}
   error:
     include-message: never
     include-stacktrace: never

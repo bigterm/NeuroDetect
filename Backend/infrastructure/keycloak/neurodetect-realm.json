@@ -1,0 +1,187 @@
+{
+  "realm": "neurodetect",
+  "displayName": "NeuroDetect",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "rememberMe": true,
+  "verifyEmail": true,
+  "loginWithEmailAllowed": true,
+  "resetPasswordAllowed": true,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 43200,
+  "offlineSessionMaxLifespanEnabled": false,
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "minimumQuickLoginWaitSeconds": 60,
+  "quickLoginCheckMilliSeconds": 1000,
+  "maxDeltaTimeSeconds": 43200,
+  "passwordPolicy": "length(6)",
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA256",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "smtpServer": {
+    "host": "${SMTP_HOST}",
+    "port": "${SMTP_PORT}",
+    "from": "${SMTP_FROM}",
+    "user": "${SMTP_USER}",
+    "password": "${SMTP_PASSWORD}",
+    "starttls": "${SMTP_STARTTLS}",
+    "auth": "${SMTP_AUTH}"
+  },
+  "roles": {
+    "realm": [
+      { "name": "PARENT", "description": "Parent or caregiver application account" },
+      { "name": "DOCTOR", "description": "Provisioned clinician; application approval is also required" },
+      { "name": "ADMIN", "description": "Restricted platform administration" },
+      { "name": "QUESTION_EDITOR", "description": "Separately authorized question bank publishing permission" },
+      { "name": "SERVICE_BFF", "description": "Next.js BFF service identity" },
+      { "name": "SERVICE_ASSESSMENT", "description": "Assessment service identity" }
+    ]
+  },
+  "defaultRoles": ["PARENT"],
+  "requiredActions": [
+    { "alias": "VERIFY_EMAIL", "name": "Verify Email", "providerId": "VERIFY_EMAIL", "enabled": true, "defaultAction": true, "priority": 50 },
+    { "alias": "UPDATE_PASSWORD", "name": "Update Password", "providerId": "UPDATE_PASSWORD", "enabled": true, "defaultAction": false, "priority": 30 },
+    { "alias": "CONFIGURE_TOTP", "name": "Configure OTP", "providerId": "CONFIGURE_TOTP", "enabled": true, "defaultAction": false, "priority": 10 }
+  ],
+  "clients": [
+    {
+      "clientId": "neurodetect-web",
+      "name": "NeuroDetect browser sign-in",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:3000/*", "http://127.0.0.1:3000/*"],
+      "webOrigins": ["http://localhost:3000", "http://127.0.0.1:3000"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      },
+      "protocolMappers": [
+        { "name": "identity audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper", "consentRequired": false, "config": { "included.client.audience": "identity-access-service", "access.token.claim": "true" } },
+        { "name": "conversation audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper", "consentRequired": false, "config": { "included.client.audience": "conversation-service", "access.token.claim": "true" } },
+        { "name": "assessment audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper", "consentRequired": false, "config": { "included.client.audience": "assessment-service", "access.token.claim": "true" } },
+        { "name": "case audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper", "consentRequired": false, "config": { "included.client.audience": "case-management-service", "access.token.claim": "true" } },
+        { "name": "report audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper", "consentRequired": false, "config": { "included.client.audience": "report-service", "access.token.claim": "true" } },
+        { "name": "review audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper", "consentRequired": false, "config": { "included.client.audience": "clinical-review-service", "access.token.claim": "true" } }
+      ]
+    },
+    {
+      "clientId": "neurodetect-bff-service",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${NEURODETECT_BFF_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        { "name": "identity audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper", "consentRequired": false, "config": { "included.client.audience": "identity-access-service", "access.token.claim": "true" } }
+      ]
+    },
+    {
+      "clientId": "assessment-service-client",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${ASSESSMENT_SERVICE_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        { "name": "question bank audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper", "consentRequired": false, "config": { "included.client.audience": "question-bank-service", "access.token.claim": "true" } }
+      ]
+    },
+    {
+      "clientId": "identity-admin-client",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${IDENTITY_ADMIN_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        { "name": "identity audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper", "consentRequired": false, "config": { "included.client.audience": "identity-access-service", "access.token.claim": "true" } }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "admin@gmail.com",
+      "email": "admin@gmail.com",
+      "firstName": "Admin",
+      "lastName": "User",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin@123#",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["ADMIN"]
+    },
+    {
+      "username": "doctor@gmail.com",
+      "email": "doctor@gmail.com",
+      "firstName": "Doctor",
+      "lastName": "User",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "doctor@123#",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["DOCTOR"]
+    },
+    {
+      "username": "patient@gmail.com",
+      "email": "patient@gmail.com",
+      "firstName": "Caregiver",
+      "lastName": "User",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "patient@123#",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["PARENT"]
+    },
+    {
+      "username": "service-account-neurodetect-bff-service",
+      "enabled": true,
+      "serviceAccountClientId": "neurodetect-bff-service",
+      "realmRoles": ["SERVICE_BFF"]
+    },
+    {
+      "username": "service-account-assessment-service-client",
+      "enabled": true,
+      "serviceAccountClientId": "assessment-service-client",
+      "realmRoles": ["SERVICE_ASSESSMENT"]
+    },
+    {
+      "username": "service-account-identity-admin-client",
+      "enabled": true,
+      "serviceAccountClientId": "identity-admin-client",
+      "clientRoles": {
+        "realm-management": ["manage-users", "view-users"]
+      }
+    }
+  ]
+}

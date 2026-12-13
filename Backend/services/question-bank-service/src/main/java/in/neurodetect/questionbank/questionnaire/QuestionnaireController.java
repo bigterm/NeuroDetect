@@ -22,8 +22,8 @@ public class QuestionnaireController {
 		return questionnaireQueryService.listPublished();
 	}
 
-	@GetMapping("/{code}")
-	public QuestionnaireMetadataResponse getQuestionnaire(@PathVariable String code) {
-		return questionnaireQueryService.getMetadata(code);
+	@GetMapping("/{id}")
+	public QuestionnaireMetadataResponse getQuestionnaire(@PathVariable String id) {
+		return questionnaireQueryService.getMetadata(id);
 	}
 }

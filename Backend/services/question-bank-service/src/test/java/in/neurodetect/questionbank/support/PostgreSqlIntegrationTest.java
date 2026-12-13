@@ -23,6 +23,7 @@ public abstract class PostgreSqlIntegrationTest {
 				"QUESTION_BANK_TEST_DB_PASSWORD",
 				""));
 		registry.add("question-bank.service-key", () -> "test-service-key");
+		registry.add("neurodetect.security.enabled", () -> "false");
 	}
 
 	private static String environmentOrDefault(String name, String fallback) {

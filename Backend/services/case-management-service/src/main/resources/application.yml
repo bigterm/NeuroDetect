@@ -1,0 +1,48 @@
+spring:
+  application:
+    name: case-management-service
+  datasource:
+    url: ${CASE_DB_URL:jdbc:postgresql://${CASE_DB_HOST:127.0.0.1}:${CASE_DB_PORT:5432}/${CASE_DB_NAME:case_db}}
+    username: ${CASE_DB_USERNAME:${CASE_DB_USER:postgres}}
+    password: ${CASE_DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://127.0.0.1:8080/realms/neurodetect}
+          audiences:
+            - ${CASE_TOKEN_AUDIENCE:case-management-service}
+            - identity-access-service
+            - neurodetect-web
+            - account
+
+neurodetect:
+  security:
+    enabled: ${SECURITY_ENABLED:true}
+  services:
+    identity-url: ${IDENTITY_SERVICE_URL:http://127.0.0.1:8084}
+    assessment-url: ${ASSESSMENT_SERVICE_URL:http://127.0.0.1:8082}
+  internal:
+    api-key: ${CASE_INTERNAL_API_KEY:case-service-internal-secret-2026}
+
+server:
+  port: ${CASE_MANAGEMENT_PORT:${CASE_SERVICE_PORT:8085}}
+  address: ${CASE_SERVER_ADDRESS:127.0.0.1}
+  error:
+    include-message: never
+    include-stacktrace: never
+
+management:
+  endpoint:
+    health:
+      show-details: never
+  endpoints:
+    web:
+      exposure:
+        include: health

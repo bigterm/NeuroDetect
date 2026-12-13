@@ -18,6 +18,9 @@ public interface QuestionnaireVersionRepository extends JpaRepository<Questionna
 			Questionnaire questionnaire,
 			QuestionnaireVersionStatus status);
 
+	List<QuestionnaireVersion> findByQuestionnaireOrderByVersionNumberDesc(
+			Questionnaire questionnaire);
+
 	@Query("""
 			select version
 			from QuestionnaireVersion version

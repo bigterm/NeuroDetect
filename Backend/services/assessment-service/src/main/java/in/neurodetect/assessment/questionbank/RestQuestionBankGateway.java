@@ -7,6 +7,8 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 
 import in.neurodetect.assessment.exception.CorrelationIdFilter;
 import in.neurodetect.assessment.routing.QuestionReference;
@@ -25,7 +27,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 @Component
-@Profile("integration | production | (!local & !test & !integration)")
+@Profile("local | integration | production | (!local & !test & !integration)")
 public class RestQuestionBankGateway implements QuestionBankGateway {
 
 	private static final String SERVICE_KEY_HEADER = "X-NeuroDetect-Service-Key";
@@ -39,6 +41,7 @@ public class RestQuestionBankGateway implements QuestionBankGateway {
 	private final String serviceKey;
 	private final boolean allowSyntheticContent;
 	private final ObjectMapper objectMapper;
+	private final ConcurrentMap<QuestionContentKey, QuestionContent> questionContentCache = new ConcurrentHashMap<>();
 
 	@Autowired
 	public RestQuestionBankGateway(
@@ -101,7 +104,52 @@ public class RestQuestionBankGateway implements QuestionBankGateway {
 	}
 
 	@Override
+	public List<PublishedQuestion> listPublishedQuestions(String questionnaireCode, int version, int limit) {
+		if (limit < 1 || limit > 100) {
+			throw new IllegalArgumentException("Question Bank page size must be between 1 and 100");
+		}
+		try {
+			QuestionPageApiResponse response = withServiceHeaders(restClient.get()
+					.uri(uriBuilder -> uriBuilder
+							.path("/api/v1/service/questionnaires/{code}/versions/{version}/questions")
+							.queryParam("language", "en")
+							.queryParam("page", 0)
+							.queryParam("size", limit)
+							.build(questionnaireCode, version)))
+					.retrieve()
+					.body(QuestionPageApiResponse.class);
+			if (response == null
+					|| !questionnaireCode.equals(response.questionnaireCode())
+					|| version != response.version()
+					|| !"en".equals(response.language())
+					|| response.questions() == null
+					|| response.questions().size() > limit) {
+				throw invalid("INVALID_QUESTION_BANK_RESPONSE", "Question Bank returned invalid published question metadata");
+			}
+			return response.questions().stream()
+					.map(this::validatePublishedQuestion)
+					.toList();
+		}
+		catch (HttpStatusCodeException exception) {
+			throw mapHttpFailure(exception, "QUESTIONNAIRE_VERSION_NOT_FOUND");
+		}
+		catch (ResourceAccessException exception) {
+			throw unavailable(exception);
+		}
+		catch (RestClientException exception) {
+			throw invalid("MALFORMED_QUESTION_BANK_RESPONSE", "Question Bank returned a malformed question list");
+		}
+	}
+
+	@Override
 	public QuestionContent getQuestion(QuestionReference reference, String language) {
+		String requestedLanguage = language == null || language.isBlank() ? "en" : language;
+		return questionContentCache.computeIfAbsent(
+				new QuestionContentKey(reference, requestedLanguage),
+				ignored -> loadQuestion(reference, requestedLanguage));
+	}
+
+	private QuestionContent loadQuestion(QuestionReference reference, String language) {
 		try {
 			QuestionApiResponse response = withServiceHeaders(restClient.get()
 					.uri(uriBuilder -> uriBuilder
@@ -133,6 +181,23 @@ public class RestQuestionBankGateway implements QuestionBankGateway {
 		catch (RestClientException exception) {
 			throw invalid("MALFORMED_QUESTION_BANK_RESPONSE", "Question Bank returned a malformed question response");
 		}
+	}
+
+	private PublishedQuestion validatePublishedQuestion(QuestionListItemApiResponse item) {
+		if (item == null
+				|| item.questionId() == null
+				|| item.questionId().isBlank()
+				|| item.displayOrder() < 0
+				|| item.responseFormat() == null
+				|| item.responseFormat().isBlank()
+				|| !"APPROVED".equals(item.clinicalReviewStatus())) {
+			throw invalid("CONTENT_NOT_APPROVED", "Question Bank returned an unpublished or invalid question");
+		}
+		return new PublishedQuestion(
+				item.questionId(),
+				item.displayOrder(),
+				item.primaryDomain(),
+				item.responseFormat());
 	}
 
 	private PublishedQuestionnaire validateManifestItem(QuestionnaireApiResponse item) {
@@ -277,6 +342,27 @@ public class RestQuestionBankGateway implements QuestionBankGateway {
 			String contentStatus) {
 	}
 
+	private record QuestionPageApiResponse(
+			String questionnaireCode,
+			int version,
+			String language,
+			int page,
+			int size,
+			long totalElements,
+			int totalPages,
+			List<QuestionListItemApiResponse> questions) {
+	}
+
+	private record QuestionListItemApiResponse(
+			String questionId,
+			int sourceQuestionNumber,
+			int displayOrder,
+			String primaryDomain,
+			String text,
+			String responseFormat,
+			String clinicalReviewStatus) {
+	}
+
 	private record QuestionApiResponse(
 			String questionnaireCode,
 			int version,
@@ -294,5 +380,8 @@ public class RestQuestionBankGateway implements QuestionBankGateway {
 	}
 
 	private record UpstreamApiError(String code) {
+	}
+
+	private record QuestionContentKey(QuestionReference reference, String language) {
 	}
 }

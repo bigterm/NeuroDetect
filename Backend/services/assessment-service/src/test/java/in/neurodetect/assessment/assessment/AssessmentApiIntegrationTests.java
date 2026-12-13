@@ -53,6 +53,20 @@ class AssessmentApiIntegrationTests extends PostgreSqlIntegrationTest {
 	}
 
 	@Test
+	void rejectsAQuestionnaireVersionThatChangedAfterTheLauncherLoadedIt() throws Exception {
+		mockMvc.perform(post("/api/v1/assessments")
+					.contentType(MediaType.APPLICATION_JSON)
+					.content("""
+							{
+							  "questionnaireCode":"CASST_ADHD_PARENT",
+							  "questionnaireVersion":2
+							}
+							"""))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("QUESTIONNAIRE_VERSION_CHANGED"));
+	}
+
+	@Test
 	void intakeCurrentQuestionPauseAndResumeDoNotAdvanceUnexpectedly() throws Exception {
 		JsonNode started = start();
 		JsonNode selected = saveIntake(started);

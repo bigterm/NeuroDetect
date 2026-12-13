@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: case-management-service-test
+  datasource:
+    url: ${CASE_TEST_DB_URL:jdbc:postgresql://127.0.0.1:5432/case_test_db}
+    username: ${CASE_TEST_DB_USER:barashsharma}
+    password: ${CASE_TEST_DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://127.0.0.1:8080/realms/neurodetect
+
+neurodetect:
+  security:
+    enabled: true
+  services:
+    identity-url: http://127.0.0.1:8084
+    assessment-url: http://127.0.0.1:8082
+  internal:
+    api-key: case-service-internal-test-key
+
+server:
+  port: 0
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

@@ -1,21 +1,75 @@
 spring:
   application:
     name: conversation-service
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
   datasource:
-    url: ${CONVERSATION_DB_URL}
-    username: ${CONVERSATION_DB_USER}
-    password: ${CONVERSATION_DB_PASSWORD}
+    url: ${CONVERSATION_DB_URL:jdbc:postgresql://${CONVERSATION_DB_HOST:127.0.0.1}:${CONVERSATION_DB_PORT:5432}/${CONVERSATION_DB_NAME:conversation_db}}
+    username: ${CONVERSATION_DB_USERNAME:${CONVERSATION_DB_USER:postgres}}
+    password: ${CONVERSATION_DB_PASSWORD:}
   jpa:
     hibernate:
       ddl-auto: validate
     open-in-view: false
   flyway:
     enabled: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://127.0.0.1:8080/realms/neurodetect}
+          audiences:
+            - ${CONVERSATION_TOKEN_AUDIENCE:conversation-service}
+            - identity-access-service
+            - assessment-service
+            - neurodetect-web
+            - account
+  servlet:
+    multipart:
+      max-file-size: ${STT_MAX_UPLOAD_BYTES:10MB}
+      max-request-size: ${STT_MAX_REQUEST_BYTES:11MB}
+
+neurodetect:
+  security:
+    enabled: ${SECURITY_ENABLED:true}
+
+assessment-service:
+  base-url: ${ASSESSMENT_BASE_URL:http://localhost:8082}
+  connect-timeout: ${ASSESSMENT_CONNECT_TIMEOUT:2s}
+  read-timeout: ${ASSESSMENT_READ_TIMEOUT:4s}
+
+ollama:
+  base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+  model: ${OLLAMA_MODEL:qwen3:4b}
+  timeout: ${OLLAMA_TIMEOUT:60s}
+  enabled: ${LLM_ENABLED:true}
+
+stt:
+  base-url: ${STT_BASE_URL:http://127.0.0.1:8091}
+  connect-timeout: ${STT_CONNECT_TIMEOUT:5s}
+  read-timeout: ${STT_READ_TIMEOUT:120s}
+  max-upload-bytes: ${STT_MAX_UPLOAD_BYTES_RAW:10485760}
+  enabled: ${STT_ENABLED:true}
+
+tts:
+  base-url: ${TTS_BASE_URL:http://127.0.0.1:8092}
+  cache-version: ${TTS_CACHE_VERSION:piper-en-kristin-medium-hi-pratham-medium-v1}
+  connect-timeout: ${TTS_CONNECT_TIMEOUT:5s}
+  read-timeout: ${TTS_READ_TIMEOUT:30s}
+  enabled: ${TTS_ENABLED:true}
 
 server:
-  port: 8083
+  port: ${CONVERSATION_PORT:8083}
+  address: ${CONVERSATION_SERVER_ADDRESS:127.0.0.1}
+  error:
+    include-message: never
+    include-stacktrace: never
+  max-http-request-header-size: 16KB
 
 management:
+  endpoint:
+    health:
+      show-details: never
   endpoints:
     web:
       exposure:

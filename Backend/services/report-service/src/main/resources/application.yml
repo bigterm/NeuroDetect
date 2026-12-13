@@ -1,0 +1,50 @@
+server:
+  port: ${REPORT_PORT:8086}
+  address: ${REPORT_SERVER_ADDRESS:127.0.0.1}
+  error:
+    include-message: never
+    include-stacktrace: never
+
+spring:
+  application:
+    name: report-service
+  datasource:
+    url: ${REPORT_DB_URL:jdbc:postgresql://${REPORT_DB_HOST:127.0.0.1}:${REPORT_DB_PORT:5432}/${REPORT_DB_NAME:report_db}}
+    username: ${REPORT_DB_USERNAME:${REPORT_DB_USER:postgres}}
+    password: ${REPORT_DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://127.0.0.1:8080/realms/neurodetect}
+
+neurodetect:
+  storage:
+    reports-dir: ${REPORT_STORAGE_PATH:./storage/reports}
+  internal:
+    api-key: ${INTERNAL_API_KEY:case-service-internal-secret-2026}
+  services:
+    assessment-url: ${ASSESSMENT_SERVICE_URL:http://127.0.0.1:8082}
+    case-url: ${CASE_MANAGEMENT_SERVICE_URL:http://127.0.0.1:8085}
+    identity-url: ${IDENTITY_SERVICE_URL:http://127.0.0.1:8084}
+    question-bank-url: ${QUESTION_BANK_SERVICE_URL:http://127.0.0.1:8081}
+    review-url: ${CLINICAL_REVIEW_SERVICE_URL:http://127.0.0.1:8087}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

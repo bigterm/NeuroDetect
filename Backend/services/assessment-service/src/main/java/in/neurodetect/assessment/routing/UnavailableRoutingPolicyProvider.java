@@ -4,7 +4,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile("production | (!local & !test & !integration)")
+@Profile("unavailable-routing-policy")
 public class UnavailableRoutingPolicyProvider implements RoutingPolicyProvider {
 
 	private static final String MESSAGE =

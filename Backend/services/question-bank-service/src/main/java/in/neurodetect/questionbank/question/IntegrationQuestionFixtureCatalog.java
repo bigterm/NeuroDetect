@@ -14,9 +14,15 @@ import org.springframework.stereotype.Component;
 public class IntegrationQuestionFixtureCatalog {
 
 	private static final int FIXTURE_VERSION = 1;
-	private static final List<QuestionOptionResponse> SYNTHETIC_YES_NO = List.of(
+	private static final List<QuestionOptionResponse> SYNTHETIC_YES_NO_EN = List.of(
 			new QuestionOptionResponse("YES", "Yes (synthetic fixture)"),
 			new QuestionOptionResponse("NO", "No (synthetic fixture)"));
+	private static final List<QuestionOptionResponse> SYNTHETIC_YES_NO_HI = List.of(
+			new QuestionOptionResponse("YES", "हाँ (परीक्षण)"),
+			new QuestionOptionResponse("NO", "नहीं (परीक्षण)"));
+	private static final List<QuestionOptionResponse> SYNTHETIC_YES_NO_LATN = List.of(
+			new QuestionOptionResponse("YES", "Haan (test)"),
+			new QuestionOptionResponse("NO", "Nahi (test)"));
 
 	private final Map<String, Fixture> fixtures = createFixtures();
 
@@ -34,12 +40,7 @@ public class IntegrationQuestionFixtureCatalog {
 			int version,
 			String questionId,
 			String language) {
-		if (!"en".equals(language)) {
-			throw new ApiException(
-					"TRANSLATION_UNAVAILABLE",
-					"The synthetic integration fixture is available only in English.",
-					HttpStatus.NOT_FOUND);
-		}
+		SupportedLanguage lang = SupportedLanguage.fromCode(language);
 		if (version != FIXTURE_VERSION) {
 			throw new ApiException(
 					"QUESTIONNAIRE_VERSION_NOT_FOUND",
@@ -53,15 +54,28 @@ public class IntegrationQuestionFixtureCatalog {
 					"The requested synthetic question fixture was not found.",
 					HttpStatus.NOT_FOUND);
 		}
+		if (lang != SupportedLanguage.ENGLISH) {
+			throw new ApiException(
+					"TRANSLATION_UNAVAILABLE",
+					"The requested synthetic translation is not available.",
+					HttpStatus.NOT_FOUND);
+		}
+		List<QuestionOptionResponse> options = SYNTHETIC_YES_NO_EN;
+		String text = fixture.text();
+		if (lang == SupportedLanguage.HINDI) {
+			text = "परीक्षण आइटम: " + text;
+		} else if (lang == SupportedLanguage.HINGLISH) {
+			text = "Test item: " + text;
+		}
 		return new QuestionContractResponse(
 				fixture.questionnaireCode(),
 				FIXTURE_VERSION,
-				"en",
+				lang.code(),
 				fixture.questionId(),
 				fixture.sourceQuestionNumber(),
-				fixture.text(),
+				text,
 				"SINGLE_CHOICE",
-				SYNTHETIC_YES_NO,
+				options,
 				"SYNTHETIC_TEST_ONLY",
 				ClinicalReviewStatus.DRAFT);
 	}

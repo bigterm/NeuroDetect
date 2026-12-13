@@ -30,16 +30,22 @@ public class QuestionQueryService {
 	private final QuestionnaireVersionRepository questionnaireVersionRepository;
 	private final QuestionRepository questionRepository;
 	private final QuestionLocalizationRepository localizationRepository;
+	private final QuestionOptionRepository optionRepository;
+	private final QuestionOptionLocalizationRepository optionLocalizationRepository;
 
 	public QuestionQueryService(
 			QuestionnaireQueryService questionnaireQueryService,
 			QuestionnaireVersionRepository questionnaireVersionRepository,
 			QuestionRepository questionRepository,
-			QuestionLocalizationRepository localizationRepository) {
+			QuestionLocalizationRepository localizationRepository,
+			QuestionOptionRepository optionRepository,
+			QuestionOptionLocalizationRepository optionLocalizationRepository) {
 		this.questionnaireQueryService = questionnaireQueryService;
 		this.questionnaireVersionRepository = questionnaireVersionRepository;
 		this.questionRepository = questionRepository;
 		this.localizationRepository = localizationRepository;
+		this.optionRepository = optionRepository;
+		this.optionLocalizationRepository = optionLocalizationRepository;
 	}
 
 	public QuestionPageResponse getPublishedQuestions(
@@ -134,16 +140,19 @@ public class QuestionQueryService {
 					HttpStatus.CONFLICT);
 		}
 
+		String altId = resolveAlternateId(canonicalQuestionId);
 		Question question = questionRepository
-				.findByQuestionnaireVersion_IdAndCanonicalQuestionIdAndClinicalReviewStatus(
+				.findVersionedQuestionByAnyId(
 						version.getId(),
 						canonicalQuestionId,
+						altId,
 						ClinicalReviewStatus.APPROVED)
 				.orElseThrow(() -> new ApiException(
 						"QUESTION_NOT_FOUND",
 						"The requested approved question was not found in the pinned questionnaire version.",
 						HttpStatus.NOT_FOUND));
 		String text = resolveQuestionText(question, language);
+		List<QuestionOptionResponse> options = resolveQuestionOptions(question, language);
 		return new QuestionContractResponse(
 				questionnaireCode,
 				versionNumber,
@@ -152,9 +161,60 @@ public class QuestionQueryService {
 				question.getSourceQuestionNumber(),
 				text,
 				question.getResponseFormat(),
-				List.of(),
+				options,
 				version.getStatus().name(),
 				question.getClinicalReviewStatus());
+	}
+
+	private String resolveAlternateId(String id) {
+		if (id == null) return "";
+		if (id.contains("-P-")) {
+			if (id.startsWith("COMBINED-P-")) return id.replace("COMBINED-P-", "COM-");
+			return id.replace("-P-", "-");
+		}
+		if (id.startsWith("ASD-")) return id.replace("ASD-", "ASD-P-");
+		if (id.startsWith("ADHD-")) return id.replace("ADHD-", "ADHD-P-");
+		if (id.startsWith("COM-")) return id.replace("COM-", "COMBINED-P-");
+		return id;
+	}
+
+	private List<QuestionOptionResponse> resolveQuestionOptions(Question question, SupportedLanguage language) {
+		List<QuestionOption> dbOptions = optionRepository.findByQuestion_IdOrderByDisplayOrderAsc(question.getId());
+		if (dbOptions != null && !dbOptions.isEmpty()) {
+			List<UUID> optionIds = dbOptions.stream().map(QuestionOption::getId).toList();
+			Map<UUID, Map<String, String>> localizationsByOption = optionLocalizationRepository.findByOption_IdIn(optionIds).stream()
+					.collect(Collectors.groupingBy(
+							loc -> loc.getOption().getId(),
+							Collectors.toMap(QuestionOptionLocalization::getLanguageCode, QuestionOptionLocalization::getDisplayLabel, (a, b) -> a)));
+
+			return dbOptions.stream()
+					.map(opt -> {
+						Map<String, String> langMap = localizationsByOption.getOrDefault(opt.getId(), Map.of());
+						String label = langMap.get(language.code());
+						if (label == null || label.isBlank()) {
+							label = langMap.get("en");
+						}
+						if (label == null || label.isBlank()) {
+							label = opt.getAnswerValue() != null ? opt.getAnswerValue() : opt.getStableOptionCode();
+						}
+						return new QuestionOptionResponse(opt.getStableOptionCode(), label);
+					})
+					.toList();
+		}
+
+		String yesLabel = switch (language) {
+			case HINDI -> "हाँ";
+			case HINGLISH -> "Haan";
+			case ENGLISH -> "Yes";
+		};
+		String noLabel = switch (language) {
+			case HINDI -> "नहीं";
+			case HINGLISH -> "Nahi";
+			case ENGLISH -> "No";
+		};
+		return List.of(
+				new QuestionOptionResponse("YES", yesLabel),
+				new QuestionOptionResponse("NO", noLabel));
 	}
 
 	public DevelopmentQuestionPageResponse getDevelopmentPreview(
@@ -265,6 +325,8 @@ public class QuestionQueryService {
 		return new QuestionResponse(
 				question.getCanonicalQuestionId(),
 				question.getSourceQuestionNumber(),
+				question.getDisplayOrder(),
+				question.getPrimaryDomain(),
 				text,
 				question.getResponseFormat(),
 				question.getClinicalReviewStatus());
@@ -296,6 +358,10 @@ public class QuestionQueryService {
 	}
 
 	private PageRequest pageRequest(int pageNumber, int pageSize) {
-		return PageRequest.of(pageNumber, pageSize, Sort.by(Sort.Direction.ASC, "displayOrder"));
+		return PageRequest.of(
+				pageNumber,
+				pageSize,
+				Sort.by(Sort.Direction.ASC, "displayOrder")
+						.and(Sort.by(Sort.Direction.ASC, "id")));
 	}
 }

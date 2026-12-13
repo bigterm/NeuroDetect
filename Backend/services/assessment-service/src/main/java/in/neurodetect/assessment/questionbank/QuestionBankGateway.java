@@ -8,5 +8,7 @@ public interface QuestionBankGateway {
 
 	List<PublishedQuestionnaire> listPublishedQuestionnaires();
 
+	List<PublishedQuestion> listPublishedQuestions(String questionnaireCode, int version, int limit);
+
 	QuestionContent getQuestion(QuestionReference reference, String language);
 }

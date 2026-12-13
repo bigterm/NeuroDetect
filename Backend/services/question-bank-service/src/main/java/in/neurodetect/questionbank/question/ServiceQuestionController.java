@@ -49,6 +49,18 @@ public class ServiceQuestionController {
 				.toList();
 	}
 
+	@GetMapping("/{code}/versions/{version}/questions")
+	public QuestionPageResponse listPublishedQuestions(
+			@PathVariable String code,
+			@PathVariable int version,
+			@RequestParam(defaultValue = "en") String language,
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "15") int size,
+			@RequestHeader(name = SERVICE_KEY_HEADER, required = false) String serviceKey) {
+		apiKeyVerifier.verify(serviceKey);
+		return questionQueryService.getPublishedQuestions(code, version, language, page, size);
+	}
+
 	@GetMapping("/{code}/versions/{version}/questions/{questionId}")
 	public QuestionContractResponse getQuestion(
 			@PathVariable String code,

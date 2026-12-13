@@ -16,6 +16,12 @@ public interface QuestionLocalizationRepository extends JpaRepository<QuestionLo
 			String languageCode,
 			LocalizationReviewStatus reviewStatus);
 
+	List<QuestionLocalization> findByQuestion_IdIn(Collection<UUID> questionIds);
+
+	Optional<QuestionLocalization> findByQuestion_IdAndLanguageCode(UUID questionId, String languageCode);
+
+	void deleteByQuestion_Id(UUID questionId);
+
 	@Query("""
 			select localization
 			from QuestionLocalization localization

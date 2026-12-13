@@ -118,6 +118,17 @@ public class GlobalExceptionHandler {
 				request);
 	}
 
+	@ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+	ResponseEntity<ApiError> handleAccessDenied(
+			org.springframework.security.access.AccessDeniedException exception,
+			HttpServletRequest request) {
+		return response(
+				HttpStatus.FORBIDDEN,
+				"ACCESS_DENIED",
+				exception.getMessage() != null ? exception.getMessage() : "Access is denied.",
+				request);
+	}
+
 	@ExceptionHandler(Exception.class)
 	ResponseEntity<ApiError> handleUnexpected(Exception exception, HttpServletRequest request) {
 		LOGGER.error("Unexpected assessment request failure", exception);
