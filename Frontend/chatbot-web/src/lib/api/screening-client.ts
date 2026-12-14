@@ -30,6 +30,7 @@ export interface ScreeningResponseItem {
   questionId: string;
   questionnaireCode: string;
   questionnaireVersion: number;
+  questionText?: string | null;
   answerStatus: string;
   answerValue?: string | null;
   originalResponseText?: string | null;
@@ -100,6 +101,13 @@ export interface AdaptiveBeliefState {
   sufficientToStop: boolean;
   stoppingReason?: string | null;
   topTriggerQuestionIds: string[];
+  asdRating?: number;
+  adhdRating?: number;
+  asdAdhdRating?: number;
+  normalRating?: number;
+  aiPredictedCategory?: string | null;
+  aiModelVersion?: string | null;
+  aiRationale?: string | null;
 }
 
 export interface DoctorScreeningReviewDetail {

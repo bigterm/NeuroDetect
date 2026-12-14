@@ -51,7 +51,7 @@ export const MessageList = memo(function MessageList({
   }, [latestSequence]);
 
   return (
-    <section className="chat-history max-h-[480px] min-h-[220px] overflow-y-auto p-4 sm:p-5 bg-[var(--admin-surface-subtle)] space-y-4" aria-label="Conversation history">
+    <section className="chat-history flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 bg-[var(--admin-surface-subtle)] space-y-3" aria-label="Conversation history">
       {hasEarlier && (
         <div className="mb-4 flex justify-center">
           <button

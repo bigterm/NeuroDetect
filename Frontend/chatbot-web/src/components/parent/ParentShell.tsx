@@ -44,6 +44,20 @@ export function ParentShell({ children }: ParentShellProps) {
     <div className="admin-shell">
       <ParentSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="admin-workspace">
+        <div className="flex items-center justify-between px-4 py-2.5 border-b border-[var(--admin-border)] bg-[var(--admin-surface)] lg:hidden">
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(true)}
+            className="admin-btn-secondary h-9 px-3 text-xs font-bold uppercase tracking-wider inline-flex items-center gap-2"
+            aria-label="Open caregiver navigation menu"
+          >
+            <span aria-hidden="true">☰</span>
+            <span>MENU</span>
+          </button>
+          <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-[var(--admin-text-muted)]">
+            NEUROAI // CAREGIVER
+          </span>
+        </div>
         {children}
       </div>
     </div>

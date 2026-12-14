@@ -109,6 +109,14 @@ export default function DoctorPatientProfilePage({
               <span>&larr;</span>
               <span>ROSTER</span>
             </Link>
+            {detail.clinicalCaseId && (
+              <Link
+                href={`/doctor/messages?caseId=${detail.clinicalCaseId}`}
+                className="admin-btn-secondary h-[44px] px-4 text-xs font-bold uppercase tracking-wider rounded inline-flex items-center gap-1.5"
+              >
+                <span>MESSAGE CAREGIVER</span>
+              </Link>
+            )}
             {detail.clinicalCaseId ? (
               <Link
                 href={`/doctor/cases/${detail.caseId}`}
@@ -437,8 +445,9 @@ export default function DoctorPatientProfilePage({
                         </div>
                       </div>
                       <a
-                        href={`/api/reports/${rpt.id}/pdf`}
-                        download
+                        href={reportApi.getDownloadUrl(rpt.id)}
+                        target="_blank"
+                        rel="noopener noreferrer"
                         className="admin-btn-secondary h-8 px-3 text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5"
                       >
                         <span>PDF</span>

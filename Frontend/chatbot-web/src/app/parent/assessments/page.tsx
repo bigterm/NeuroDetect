@@ -48,15 +48,16 @@ export default function MyAssessmentsPage() {
 
   async function handleDownloadReport(assessmentId: string) {
     setGeneratingId(assessmentId);
+    setError(null);
     try {
       const report = await reportApi.generateReport({ assessmentId });
       if (report.status === "AVAILABLE") {
         window.open(reportApi.getDownloadUrl(report.id), "_blank");
       } else {
-        alert("Report generation is in progress. Please check again in a few moments.");
+        setActionSuccess("Report generation is in progress. Please check again in a few moments.");
       }
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to generate or download report summary");
+      setError(err instanceof Error ? err.message : "Failed to generate or download report summary");
     } finally {
       setGeneratingId(null);
     }
@@ -87,7 +88,7 @@ export default function MyAssessmentsPage() {
       setActionSuccess(`Screening session for ${deleteTarget.childName} deleted successfully.`);
       setDeleteTarget(null);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to delete screening session");
+      setError(err instanceof Error ? err.message : "Failed to delete screening session");
     } finally {
       setDeleting(false);
     }
@@ -265,7 +266,9 @@ export default function MyAssessmentsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {paginatedAssessments.map((a) => (
+                  {paginatedAssessments.map((a) => {
+                    const targetAssessmentId = a.assessmentId || a.id;
+                    return (
                     <tr key={a.id}>
                       <td>
                         <Link
@@ -279,7 +282,7 @@ export default function MyAssessmentsPage() {
                         </div>
                       </td>
                       <td className="font-mono text-xs text-[var(--admin-text-secondary)]">
-                        {a.id.slice(0, 8)}…
+                        {targetAssessmentId.slice(0, 8)}…
                       </td>
                       <td className="text-xs text-[var(--admin-text-secondary)] font-mono">
                         {formatDate(a.startedAt)}
@@ -301,17 +304,35 @@ export default function MyAssessmentsPage() {
                       <td className="text-right">
                         <div className="inline-flex items-center gap-1.5 justify-end">
                           {a.status === "ACTIVE" ? (
-                            <Link
-                              href={`/chat/${a.conversationId}`}
-                              className="admin-btn-primary h-8 px-3 text-xs inline-flex items-center gap-1 font-semibold uppercase"
-                            >
-                              <span>RESUME</span>
-                              <span>→</span>
-                            </Link>
+                            <>
+                              <Link
+                                href={`/chat/${a.conversationId}`}
+                                className="admin-btn-primary h-8 px-3 text-xs inline-flex items-center gap-1 font-semibold uppercase"
+                              >
+                                <span>RESUME</span>
+                                <span>→</span>
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDeleteTarget({
+                                    id: a.id,
+                                    conversationId: a.conversationId,
+                                    childName: a.childDisplayName,
+                                  })
+                                }
+                                className="admin-btn-secondary !text-red-500 hover:!bg-red-500/10 hover:!border-red-500/40 h-8 px-2 text-xs inline-flex items-center gap-1 font-semibold rounded-[4px] cursor-pointer"
+                                title={`Delete conversation for ${a.childDisplayName}`}
+                                aria-label={`Delete conversation for ${a.childDisplayName}`}
+                              >
+                                <TrashIcon className="w-3.5 h-3.5" />
+                                <span className="hidden sm:inline">DELETE</span>
+                              </button>
+                            </>
                           ) : (
                             <>
                               <Link
-                                href={`/parent/assessments/${a.id}/summary`}
+                                href={`/parent/assessments/${targetAssessmentId}/summary`}
                                 className="admin-btn-secondary h-8 px-3 text-xs inline-flex items-center gap-1 font-semibold uppercase"
                               >
                                 <span>SUMMARY</span>
@@ -319,34 +340,19 @@ export default function MyAssessmentsPage() {
                               </Link>
                               <button
                                 type="button"
-                                disabled={generatingId === a.id}
-                                onClick={() => handleDownloadReport(a.id)}
+                                disabled={generatingId === targetAssessmentId}
+                                onClick={() => handleDownloadReport(targetAssessmentId)}
                                 className="admin-btn-primary h-8 px-3 text-xs inline-flex items-center gap-1 font-semibold uppercase disabled:opacity-50"
                               >
-                                <span>{generatingId === a.id ? "GENERATING…" : "PDF REPORT"}</span>
+                                <span>{generatingId === targetAssessmentId ? "GENERATING…" : "PDF REPORT"}</span>
                               </button>
                             </>
                           )}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setDeleteTarget({
-                                id: a.id,
-                                conversationId: a.conversationId,
-                                childName: a.childDisplayName,
-                              })
-                            }
-                            className="admin-btn-secondary !text-red-500 hover:!bg-red-500/10 hover:!border-red-500/40 h-8 px-2 text-xs inline-flex items-center gap-1 font-semibold rounded-[4px] cursor-pointer"
-                            title={`Delete conversation for ${a.childDisplayName}`}
-                            aria-label={`Delete conversation for ${a.childDisplayName}`}
-                          >
-                            <TrashIcon className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">DELETE</span>
-                          </button>
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             )}

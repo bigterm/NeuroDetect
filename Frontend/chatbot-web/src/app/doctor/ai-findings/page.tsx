@@ -5,11 +5,12 @@ import Link from "next/link";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { AdminAlert } from "@/components/admin/AdminAlert";
 import { identityApi, type DoctorCaseSummary } from "@/lib/api/identity-client";
-import { formatDate } from "@/lib/utils/date";
-import { CpuIcon, AssessmentIcon } from "@/components/admin/admin-icons";
+import { screeningApi, type AdaptiveBeliefState } from "@/lib/api/screening-client";
+import { CpuIcon } from "@/components/admin/admin-icons";
 
 export default function DoctorAIFindingsPage() {
   const [cases, setCases] = useState<DoctorCaseSummary[]>([]);
+  const [aiStates, setAiStates] = useState<Record<string, AdaptiveBeliefState>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -19,6 +20,22 @@ export default function DoctorAIFindingsPage() {
     try {
       const data = await identityApi.getDoctorCases();
       setCases(data);
+      const withAssessments = data.filter((c) => c.assessmentId);
+      if (withAssessments.length > 0 && typeof screeningApi.getAdaptiveState === "function") {
+        const entries = await Promise.all(
+          withAssessments.map((c) =>
+            screeningApi
+              .getAdaptiveState(c.assessmentId!)
+              .then((st) => [c.assessmentId!, st] as const)
+              .catch(() => null),
+          ),
+        );
+        const map: Record<string, AdaptiveBeliefState> = {};
+        for (const entry of entries) {
+          if (entry) map[entry[0]] = entry[1];
+        }
+        setAiStates(map);
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to load clinical AI findings";
       setError(msg);
@@ -135,13 +152,20 @@ export default function DoctorAIFindingsPage() {
                     <th>CASE REF</th>
                     <th>PATIENT NAME</th>
                     <th>AGE</th>
-                    <th>ASSESSMENT ID</th>
-                    <th>AVAILABLE MODALITIES</th>
+                    <th>AI PREDICTION</th>
+                    <th>CATEGORY RATINGS (0–10)</th>
                     <th className="text-right">ACTION</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {cases.map((c) => (
+                  {cases.map((c) => {
+                    const st = c.assessmentId ? aiStates[c.assessmentId] : undefined;
+                    const pred = st ? (st.aiPredictedCategory || st.leadingCategory || "NORMAL").replace("_", " + ") : null;
+                    const asd = st ? (st.asdRating ?? Math.round((st.asdProbability ?? 0) * 100) / 10) : null;
+                    const adhd = st ? (st.adhdRating ?? Math.round((st.adhdProbability ?? 0) * 100) / 10) : null;
+                    const both = st ? (st.asdAdhdRating ?? Math.round((st.asdAdhdProbability ?? 0) * 100) / 10) : null;
+                    const norm = st ? (st.normalRating ?? Math.round((st.healthyProbability ?? 0) * 100) / 10) : null;
+                    return (
                     <tr key={c.caseId}>
                       <td className="font-mono text-xs font-bold text-[var(--admin-text-primary)]">
                         {c.caseReference}
@@ -152,30 +176,39 @@ export default function DoctorAIFindingsPage() {
                       <td className="text-xs font-mono text-[var(--admin-text-secondary)]">
                         {c.childAge}
                       </td>
-                      <td className="font-mono text-xs text-[var(--admin-text-muted)]">
-                        {c.caseReference}
+                      <td className="font-mono text-xs">
+                        {pred ? (
+                          <div>
+                            <span className="font-bold text-[var(--admin-text-primary)] uppercase">{pred}</span>
+                            <span className="ml-1.5 text-[10px] text-[var(--admin-text-muted)]">
+                              ({Math.round((st?.confidence ?? 0) * 100)}%)
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="text-[var(--admin-text-muted)]">Pending screening</span>
+                        )}
                       </td>
-                      <td>
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="admin-badge admin-badge-neutral text-[10px]">
-                            Questionnaire Screener
+                      <td className="font-mono text-[11px] text-[var(--admin-text-secondary)] tabular-nums">
+                        {asd !== null && adhd !== null && both !== null && norm !== null ? (
+                          <span>
+                            ASD {asd.toFixed(1)} · ADHD {adhd.toFixed(1)} · BOTH {both.toFixed(1)} · NORM {norm.toFixed(1)}
                           </span>
-                          <span className="admin-badge admin-badge-neutral text-[10px]">
-                            Whisper Acoustics
-                          </span>
-                        </div>
+                        ) : (
+                          <span className="text-[var(--admin-text-muted)]">—</span>
+                        )}
                       </td>
                       <td className="text-right">
                         <Link
-                          href={`/doctor/cases/${c.caseId}`}
+                          href={c.assessmentId ? `/doctor/screenings/${c.assessmentId}/review` : `/doctor/cases/${c.caseId}`}
                           className="admin-btn-secondary h-8 px-3 text-xs inline-flex items-center gap-1 font-semibold"
                         >
                           <CpuIcon className="w-3.5 h-3.5 text-inherit" />
-                          <span>INSPECT TELEMETRY →</span>
+                          <span>REVIEW / OVERRIDE →</span>
                         </Link>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             )}

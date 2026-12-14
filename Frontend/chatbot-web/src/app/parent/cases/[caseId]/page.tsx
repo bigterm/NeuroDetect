@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, use } from "react";
+import { useCallback, useEffect, useState, use } from "react";
 import Link from "next/link";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { AdminAlert } from "@/components/admin/AdminAlert";
@@ -48,7 +48,9 @@ export default function ParentCaseDetailPage({
   const [error, setError] = useState<string | null>(null);
   const [generatingReport, setGeneratingReport] = useState(false);
 
-  useEffect(() => {
+  const loadCase = useCallback(() => {
+    setLoading(true);
+    setError(null);
     Promise.all([
       caseApi.getCaseDetail(caseId),
       reportApi.getCaseReports(caseId).catch(() => []),
@@ -62,6 +64,10 @@ export default function ParentCaseDetailPage({
       .catch((err) => setError(err.message || "Failed to load case details"))
       .finally(() => setLoading(false));
   }, [caseId]);
+
+  useEffect(() => {
+    loadCase();
+  }, [loadCase]);
 
   async function handleGenerateReport() {
     if (!caseRecord) return;
@@ -77,7 +83,7 @@ export default function ParentCaseDetailPage({
         window.open(reportApi.getDownloadUrl(rpt.id), "_blank");
       }
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to generate report summary");
+      setError(err instanceof Error ? err.message : "Failed to generate report summary");
     } finally {
       setGeneratingReport(false);
     }
@@ -96,6 +102,14 @@ export default function ParentCaseDetailPage({
         subtitle="Clinical screening intake, assigned review status, and authorized diagnostic reports"
         actions={
           <div className="flex items-center gap-2.5">
+            {caseRecord?.assignedDoctorName && (
+              <Link
+                href={`/parent/messages?caseId=${caseRecord.id}`}
+                className="admin-btn-primary h-[44px] px-4 font-bold rounded shadow-sm inline-flex items-center justify-center gap-1.5 uppercase text-xs"
+              >
+                <span>MESSAGE DOCTOR</span>
+              </Link>
+            )}
             <Link
               href="/parent/cases"
               className="admin-btn-secondary h-[44px] min-w-[150px] px-4 font-bold rounded shadow-sm inline-flex items-center justify-center gap-1.5 uppercase text-xs"
@@ -107,7 +121,7 @@ export default function ParentCaseDetailPage({
       />
 
       <div className="flex-1 flex flex-col p-3 sm:p-4 md:p-5 space-y-4 w-full max-w-5xl mx-auto min-w-0">
-        <AdminAlert error={error} onRetry={() => window.location.reload()} />
+        <AdminAlert error={error} onRetry={loadCase} />
 
         {loading ? (
           <div className="p-12 text-center text-xs text-[var(--admin-text-muted)] uppercase tracking-wider font-mono">

@@ -87,8 +87,16 @@ public class RestAssessmentClient implements AssessmentClient {
 
 	@Override
 	public RoutingOutcome saveIntake(UUID assessmentId, IntakeCommand command) {
-		return execute(() -> headers(restClient.put()
-				.uri("/api/v1/assessments/{id}/intake", assessmentId).body(command))
+		return saveIntake(assessmentId, command, "en");
+	}
+
+	@Override
+	public RoutingOutcome saveIntake(UUID assessmentId, IntakeCommand command, String language) {
+		String safeLang = (language == null || language.isBlank()) ? "en" : language;
+		return execute(() -> headers(restClient.put().uri(uriBuilder -> uriBuilder
+				.path("/api/v1/assessments/{id}/intake")
+				.queryParam("language", safeLang)
+				.build(assessmentId)).body(command))
 				.retrieve().body(RoutingOutcome.class));
 	}
 
@@ -109,8 +117,16 @@ public class RestAssessmentClient implements AssessmentClient {
 
 	@Override
 	public AnswerResult submitAnswer(UUID assessmentId, AnswerCommand command) {
-		return execute(() -> headers(restClient.post()
-				.uri("/api/v1/assessments/{id}/answers", assessmentId).body(command))
+		return submitAnswer(assessmentId, command, "en");
+	}
+
+	@Override
+	public AnswerResult submitAnswer(UUID assessmentId, AnswerCommand command, String language) {
+		String safeLang = (language == null || language.isBlank()) ? "en" : language;
+		return execute(() -> headers(restClient.post().uri(uriBuilder -> uriBuilder
+				.path("/api/v1/assessments/{id}/answers")
+				.queryParam("language", safeLang)
+				.build(assessmentId)).body(command))
 				.retrieve().body(AnswerResult.class));
 	}
 

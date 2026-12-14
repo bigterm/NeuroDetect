@@ -82,26 +82,30 @@ public class IdentityAccessService {
 		UUID childId = UUID.randomUUID();
 		Instant now = Instant.now();
 		Timestamp tsNow = Timestamp.from(now);
-		jdbc.update("insert into child_profiles (id,display_name,birth_date,created_at,updated_at) values (?,?,?,?,?)",
-				childId, request.displayName(), request.birthDate() == null ? null : Date.valueOf(request.birthDate()), tsNow, tsNow);
+		String state = normalizeBlank(request.state());
+		String district = normalizeBlank(request.district());
+		jdbc.update("insert into child_profiles (id,display_name,birth_date,state,district,created_at,updated_at) values (?,?,?,?,?,?,?)",
+				childId, request.displayName(), request.birthDate() == null ? null : Date.valueOf(request.birthDate()),
+				state, district, tsNow, tsNow);
 		jdbc.update("insert into caregiver_child_relationships (caregiver_profile_id,child_profile_id,relationship_type,created_at) values (?,?,?,?)",
 				actor.id(), childId, request.relationshipType(), tsNow);
 		audit(jwt.getSubject(), "CHILD_CREATED", "CHILD", childId.toString(), "SUCCESS");
-		return new Child(childId, request.displayName(), request.birthDate(), request.relationshipType());
+		return new Child(childId, request.displayName(), request.birthDate(), request.relationshipType(), state, district);
 	}
 
 	public List<Child> children(Jwt jwt) {
 		Profile actor = requireRoleProfile(jwt, "PARENT");
-		return jdbc.query("select c.id,c.display_name,c.birth_date,r.relationship_type from child_profiles c join caregiver_child_relationships r on r.child_profile_id=c.id where r.caregiver_profile_id=? and r.active=true and c.active=true order by c.created_at",
+		return jdbc.query("select c.id,c.display_name,c.birth_date,r.relationship_type,c.state,c.district from child_profiles c join caregiver_child_relationships r on r.child_profile_id=c.id where r.caregiver_profile_id=? and r.active=true and c.active=true order by c.created_at",
 				(rs, n) -> new Child(rs.getObject("id", UUID.class), rs.getString("display_name"),
-						rs.getObject("birth_date", java.time.LocalDate.class), rs.getString("relationship_type")), actor.id());
+						rs.getObject("birth_date", java.time.LocalDate.class), rs.getString("relationship_type"),
+						rs.getString("state"), rs.getString("district")), actor.id());
 	}
 
 	public ChildDetail childDetail(Jwt jwt, UUID childId) {
 		Profile actor = requireRoleProfile(jwt, "PARENT");
 		try {
 			return jdbc.queryForObject("""
-					select c.id, c.display_name, c.birth_date, r.relationship_type,
+					select c.id, c.display_name, c.birth_date, r.relationship_type, c.state, c.district,
 					       exists(select 1 from consent_records cr where cr.child_profile_id = c.id and cr.revoked_at is null) as has_consent,
 					       (select cr.granted_at from consent_records cr where cr.child_profile_id = c.id and cr.revoked_at is null order by cr.granted_at desc limit 1) as consent_granted_at,
 					       (select count(*) from child_assessments ca where ca.child_profile_id = c.id) as assessment_count
@@ -114,6 +118,8 @@ public class IdentityAccessService {
 							rs.getString("display_name"),
 							rs.getObject("birth_date", java.time.LocalDate.class),
 							rs.getString("relationship_type"),
+							rs.getString("state"),
+							rs.getString("district"),
 							rs.getBoolean("has_consent"),
 							toInstant(rs.getTimestamp("consent_granted_at")),
 							rs.getInt("assessment_count")),
@@ -129,8 +135,11 @@ public class IdentityAccessService {
 		requireCaregiverAccess(actor.id(), childId);
 		Instant now = Instant.now();
 		Timestamp tsNow = Timestamp.from(now);
-		jdbc.update("update child_profiles set display_name=?, birth_date=?, updated_at=? where id=?",
-				request.displayName(), request.birthDate() == null ? null : Date.valueOf(request.birthDate()), tsNow, childId);
+		String state = normalizeBlank(request.state());
+		String district = normalizeBlank(request.district());
+		jdbc.update("update child_profiles set display_name=?, birth_date=?, state=?, district=?, updated_at=? where id=?",
+				request.displayName(), request.birthDate() == null ? null : Date.valueOf(request.birthDate()),
+				state, district, tsNow, childId);
 		jdbc.update("update caregiver_child_relationships set relationship_type=? where caregiver_profile_id=? and child_profile_id=?",
 				request.relationshipType(), actor.id(), childId);
 		audit(jwt.getSubject(), "CHILD_UPDATED", "CHILD", childId.toString(), "SUCCESS");
@@ -1390,6 +1399,10 @@ public class IdentityAccessService {
 	}
 
 	private Instant toInstant(Timestamp ts) { return ts == null ? null : ts.toInstant(); }
+
+	private String normalizeBlank(String value) {
+		return value == null || value.isBlank() ? null : value.trim();
+	}
 
 	private void audit(String actor, String type, String targetType, String targetId, String outcome) {
 		String correlationId = org.slf4j.MDC.get("correlationId");

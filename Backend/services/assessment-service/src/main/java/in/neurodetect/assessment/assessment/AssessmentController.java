@@ -45,8 +45,9 @@ public class AssessmentController {
 	@PutMapping("/{assessmentId}/intake")
 	RoutingOutcomeResponse saveIntake(
 			@PathVariable UUID assessmentId,
-			@Valid @RequestBody IntakeRequest request) {
-		return assessmentService.saveIntake(assessmentId, request);
+			@Valid @RequestBody IntakeRequest request,
+			@RequestParam(required = false, defaultValue = "en") String language) {
+		return assessmentService.saveIntake(assessmentId, request, language);
 	}
 
 	@GetMapping("/{assessmentId}/current-question")
@@ -64,8 +65,9 @@ public class AssessmentController {
 	@PostMapping("/{assessmentId}/answers")
 	AnswerSubmissionResponse submitAnswer(
 			@PathVariable UUID assessmentId,
-			@Valid @RequestBody AnswerSubmissionRequest request) {
-		return assessmentService.submitAnswer(assessmentId, request);
+			@Valid @RequestBody AnswerSubmissionRequest request,
+			@RequestParam(required = false, defaultValue = "en") String language) {
+		return assessmentService.submitAnswer(assessmentId, request, language);
 	}
 
 	@PutMapping("/{assessmentId}/answers/{answerId}")

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useMemo, useCallback } from "react";
+import Link from "next/link";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { AdminSearchInput } from "@/components/admin/AdminSearchInput";
 import { AdminSelect } from "@/components/admin/AdminSelect";
@@ -28,25 +29,44 @@ export default function AdminReportsPage() {
     setLoading(true);
     setError(null);
     try {
-      const casesRes = await caseApi.getAdminCases({ size: 50 });
+      const [casesRes, adminReports] = await Promise.all([
+        caseApi.getAdminCases({ size: 100 }),
+        typeof reportApi.listAdminReports === "function"
+          ? reportApi.listAdminReports().catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      const caseMap = new Map(
+        (casesRes.items || []).map((c) => [c.id, c]),
+      );
       const rows: ReportTableRow[] = [];
 
-      await Promise.all(
-        (casesRes.items || []).map(async (c) => {
-          try {
-            const reps = await reportApi.getCaseReports(c.id);
-            reps.forEach((r) => {
-              rows.push({
-                report: r,
-                caseRef: c.caseReference,
-                childName: c.childDisplayName,
+      if (adminReports && adminReports.length > 0) {
+        for (const r of adminReports) {
+          const matchedCase = caseMap.get(r.caseId);
+          rows.push({
+            report: r,
+            caseRef: matchedCase?.caseReference ?? r.caseId.slice(0, 8).toUpperCase(),
+            childName: matchedCase?.childDisplayName ?? null,
+          });
+        }
+      } else {
+        await Promise.all(
+          (casesRes.items || []).map(async (c) => {
+            try {
+              const reps = await reportApi.getCaseReports(c.id);
+              reps.forEach((r) => {
+                rows.push({
+                  report: r,
+                  caseRef: c.caseReference,
+                  childName: c.childDisplayName,
+                });
               });
-            });
-          } catch {
-            // Case might have no reports
-          }
-        })
-      );
+            } catch {
+              // Case might have no reports
+            }
+          }),
+        );
+      }
 
       // Sort by newest generated
       rows.sort(
@@ -326,14 +346,20 @@ export default function AdminReportsPage() {
                       </td>
                       <td className="text-right">
                         {r.status === "AVAILABLE" ? (
-                          <a
-                            href={reportApi.getDownloadUrl(r.id)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="admin-btn-primary h-[32px] px-3.5 inline-flex items-center text-xs font-semibold"
-                          >
-                            Download PDF
-                          </a>
+                          <div className="inline-flex items-center gap-2">
+                            <span
+                              className="text-[10px] font-mono uppercase text-[var(--admin-text-muted)]"
+                              title="DPDP privacy policy restricts raw child PDF downloads to assigned Doctors and Caregivers"
+                            >
+                              DPDP PROTECTED
+                            </span>
+                            <Link
+                              href={`/admin/cases/${r.caseId}`}
+                              className="admin-btn-secondary h-[32px] px-3 inline-flex items-center text-xs font-semibold"
+                            >
+                              View Case →
+                            </Link>
+                          </div>
                         ) : (
                           <button
                             type="button"

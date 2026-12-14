@@ -10,6 +10,7 @@ interface QuestionFormProps {
   question: Question;
   interactionMode?: InteractionMode;
   audioSpeaking?: boolean;
+  autoSubmitOnSelect?: boolean;
   busy: boolean;
   onStructuredAnswer: (optionCode: string) => void;
   onFreeText: (text: string) => void;
@@ -20,6 +21,7 @@ export function QuestionForm({
   question,
   interactionMode = "TEXT_AND_AUDIO",
   audioSpeaking = false,
+  autoSubmitOnSelect = false,
   busy,
   onStructuredAnswer,
   onFreeText,
@@ -28,6 +30,7 @@ export function QuestionForm({
   const [selected, setSelected] = useState("");
   const [text, setText] = useState("");
   const [validationError, setValidationError] = useState("");
+  const [voiceDrawerOpen, setVoiceDrawerOpen] = useState(false);
 
   if (question.responseFormat !== "SINGLE_CHOICE" || question.options.length === 0) {
     return (
@@ -117,35 +120,17 @@ export function QuestionForm({
       </div>
 
       {mode === "structured" ? (
-        <div className="mt-4 space-y-5">
-          {interactionMode === "AUDIO_ONLY" && (
-            <div className="rounded-[4px] border border-[var(--admin-border-strong)] bg-[var(--admin-surface-subtle)] p-4">
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <div className="flex items-center gap-2">
-                  <span className={`w-2 h-2 rounded-full ${audioSpeaking ? "bg-amber-500 animate-pulse" : "bg-emerald-500"}`} />
-                  <h4 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--admin-text-primary)]">
-                    {audioSpeaking ? "Listening to question audio — mic locked to prevent echo" : "Voice-First Answer Mode"}
-                  </h4>
-                </div>
-              </div>
-              <VoiceRecorder
-                conversationId={conversationId}
-                busy={busy || audioSpeaking}
-                onConfirmTranscript={handleVoiceTranscript}
-              />
-            </div>
-          )}
-
+        <div className="mt-2.5 space-y-3">
           <form onSubmit={submitStructured} noValidate>
             <fieldset>
               <legend className="sr-only">Available answers</legend>
-              <div className="grid gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {question.options.map((option) => {
                   const isSelected = selected === option.code;
                   return (
                     <label
                       key={option.code}
-                      className={`relative flex min-h-[44px] items-center gap-3 border rounded-[4px] p-3 text-xs font-medium cursor-pointer transition-colors ${
+                      className={`relative flex min-h-[40px] items-center gap-2.5 border rounded-[4px] px-3 py-2 text-xs font-medium cursor-pointer transition-colors ${
                         isSelected
                           ? "border-[var(--admin-border-strong)] bg-[var(--admin-surface-subtle)] ring-1 ring-[var(--admin-border-strong)] text-[var(--admin-text-primary)]"
                           : "border-[var(--admin-border)] bg-[var(--admin-surface)] hover:border-[var(--admin-border-strong)] text-[var(--admin-text-secondary)]"
@@ -160,6 +145,9 @@ export function QuestionForm({
                         onChange={() => {
                           setSelected(option.code);
                           setValidationError("");
+                          if (autoSubmitOnSelect && !busy) {
+                            onStructuredAnswer(option.code);
+                          }
                         }}
                       />
                       <span
@@ -184,29 +172,38 @@ export function QuestionForm({
                 {validationError}
               </p>
             )}
-            <div className="mt-4 flex flex-wrap items-center gap-3">
+            <div className="mt-3 flex flex-wrap items-center gap-2.5">
               <button
                 type="submit"
-                className="admin-btn-primary h-[38px] px-5 text-xs font-bold uppercase rounded-[4px] inline-flex items-center gap-2 shadow-sm w-full sm:w-auto"
+                className="admin-btn-primary h-[36px] px-5 text-xs font-bold uppercase rounded-[4px] inline-flex items-center gap-2 shadow-sm w-full sm:w-auto"
                 disabled={busy}
               >
                 {busy ? <span className="loading-dot" aria-hidden="true" /> : <CheckIcon className="size-4" />}
                 {busy ? "Recording answer…" : "Submit answer"}
               </button>
+              {interactionMode === "TEXT_AND_AUDIO" && (
+                <button
+                  type="button"
+                  onClick={() => setVoiceDrawerOpen((v) => !v)}
+                  disabled={busy || audioSpeaking}
+                  className="admin-btn-secondary h-[36px] px-3.5 text-xs font-bold uppercase rounded-[4px] inline-flex items-center gap-1.5"
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full ${audioSpeaking ? "bg-amber-500 animate-pulse" : "bg-emerald-500"}`} />
+                  <span>
+                    {audioSpeaking
+                      ? "Audio playing…"
+                      : voiceDrawerOpen
+                      ? "Hide voice input"
+                      : "Answer by voice"}
+                  </span>
+                </button>
+              )}
             </div>
           </form>
 
-          {/* Voice Input Section directly accessible in Text + Audio mode */}
-          {interactionMode === "TEXT_AND_AUDIO" && (
-            <div className="border-t border-[var(--admin-border-subtle)] pt-4">
-              <div className="flex items-center gap-2 mb-1">
-                <span className={`w-1.5 h-1.5 rounded-full ${audioSpeaking ? "bg-amber-500 animate-pulse" : "bg-emerald-500"}`} />
-                <h4 className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--admin-text-muted)]">
-                  {audioSpeaking
-                    ? "Question audio playing — microphone paused to avoid echo"
-                    : "Voice Response Assistance (Local STT)"}
-                </h4>
-              </div>
+          {/* Compact expandable Voice Input in Text + Audio mode so options stay above the fold */}
+          {interactionMode === "TEXT_AND_AUDIO" && voiceDrawerOpen && (
+            <div className="border-t border-[var(--admin-border-subtle)] pt-3">
               <VoiceRecorder
                 conversationId={conversationId}
                 busy={busy || audioSpeaking}

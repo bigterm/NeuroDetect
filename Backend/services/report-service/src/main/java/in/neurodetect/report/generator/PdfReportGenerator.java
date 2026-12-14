@@ -114,6 +114,12 @@ public class PdfReportGenerator {
 			String clinicianReviewNotes,
 			String aiPredictedCategory,
 			Double aiConfidence,
+			String aiModelVersion,
+			String aiRationale,
+			Double asdRating,
+			Double adhdRating,
+			Double asdAdhdRating,
+			Double normalRating,
 			String doctorVerdict,
 			String doctorVerifiedCategory,
 			List<String> redFlagQuestionIds,
@@ -140,12 +146,49 @@ public class PdfReportGenerator {
 				String clinicianReference,
 				Instant reviewApprovedAt,
 				Instant reviewReleasedAt,
+				String clinicianReviewNotes,
+				String aiPredictedCategory,
+				Double aiConfidence,
+				String doctorVerdict,
+				String doctorVerifiedCategory,
+				List<String> redFlagQuestionIds,
+				List<String> topTriggerQuestionIds,
+				List<String> caregiverHomeTips) {
+			this(reportReference, caseReference, assessmentId, submissionReference, childDisplayName,
+					ageMonths, district, firstConcernAgeMonths, presentingConcerns, questionnaireVersions,
+					assessmentCreatedAt, submittedAt, generatedAt, language, items,
+					reportType, clinicianReference, reviewApprovedAt, reviewReleasedAt, clinicianReviewNotes,
+					aiPredictedCategory, aiConfidence, null, null, null, null, null, null,
+					doctorVerdict, doctorVerifiedCategory, redFlagQuestionIds, topTriggerQuestionIds, caregiverHomeTips);
+		}
+
+		public ReportGenerationData(
+				String reportReference,
+				String caseReference,
+				UUID assessmentId,
+				String submissionReference,
+				String childDisplayName,
+				Integer ageMonths,
+				String district,
+				Integer firstConcernAgeMonths,
+				List<String> presentingConcerns,
+				Map<String, Integer> questionnaireVersions,
+				Instant assessmentCreatedAt,
+				Instant submittedAt,
+				Instant generatedAt,
+				String language,
+				List<QuestionAnswerItem> items,
+				in.neurodetect.report.domain.ReportType reportType,
+				String clinicianReference,
+				Instant reviewApprovedAt,
+				Instant reviewReleasedAt,
 				String clinicianReviewNotes) {
 			this(reportReference, caseReference, assessmentId, submissionReference, childDisplayName,
 					ageMonths, district, firstConcernAgeMonths, presentingConcerns, questionnaireVersions,
 					assessmentCreatedAt, submittedAt, generatedAt, language, items,
 					reportType, clinicianReference, reviewApprovedAt, reviewReleasedAt, clinicianReviewNotes,
-					null, null, null, null, List.of(), List.of(), List.of());
+					null, null, null, null, null, null, null, null,
+					null, null, List.of(), List.of(), List.of());
 		}
 
 		public ReportGenerationData(
@@ -168,7 +211,8 @@ public class PdfReportGenerator {
 					ageMonths, district, firstConcernAgeMonths, presentingConcerns, questionnaireVersions,
 					assessmentCreatedAt, submittedAt, generatedAt, language, items,
 					in.neurodetect.report.domain.ReportType.UNREVIEWED_ASSESSMENT_SUMMARY, null, null, null, null,
-					null, null, null, null, List.of(), List.of(), List.of());
+					null, null, null, null, null, null, null, null,
+					null, null, List.of(), List.of(), List.of());
 		}
 	}
 
@@ -254,21 +298,48 @@ public class PdfReportGenerator {
 				document.add(redTable);
 			}
 
-			// 2c. Preliminary AI Screening & Doctor Verification Summary (Before / After Override)
+			// 2c. Preliminary AI Screening & Doctor Verification Summary + 0-10 Category Ratings
 			if (data.aiPredictedCategory() != null && !data.aiPredictedCategory().isBlank()) {
+				Paragraph aiHeading = new Paragraph("AI Model Screening Evaluation & Category Ratings (0 - 10 Scale)", getFont(Font.BOLD, 12, COLOR_PRIMARY));
+				aiHeading.setSpacingAfter(6f);
+				document.add(aiHeading);
+
 				PdfPTable aiTable = new PdfPTable(4);
 				aiTable.setWidthPercentage(100f);
 				aiTable.setWidths(new float[] { 24f, 26f, 24f, 26f });
-				aiTable.setSpacingAfter(12f);
+				aiTable.setSpacingAfter(8f);
 				String confText = data.aiConfidence() != null ? Math.round(data.aiConfidence() * 100.0) + "%" : "—";
-				addMetaRow(aiTable, "AI Preliminary Signal:", data.aiPredictedCategory() + " (" + confText + ")",
-						"Doctor Verdict:", data.doctorVerdict() != null ? data.doctorVerdict() : "PENDING_REVIEW");
-				if (data.doctorVerifiedCategory() != null && !data.doctorVerifiedCategory().isBlank()) {
-					addMetaRow(aiTable, "Doctor Verified Category:", data.doctorVerifiedCategory(),
-							"Top Trigger Items:", data.topTriggerQuestionIds() != null && !data.topTriggerQuestionIds().isEmpty()
-									? String.join(", ", data.topTriggerQuestionIds()) : "—");
-				}
+				String predLabel = data.aiPredictedCategory().replace("_", " + ");
+				String verdictLabel = data.doctorVerdict() != null
+						? ("CORRECT".equalsIgnoreCase(data.doctorVerdict()) ? "Clinician Agreed" : "Clinician Overridden")
+						: "Pending Clinician Review";
+				addMetaRow(aiTable, "AI Screening Signal:", predLabel + " (" + confText + ")",
+						"Clinician Verdict:", verdictLabel);
+				addMetaRow(aiTable, "AI Model:", data.aiModelVersion() != null ? data.aiModelVersion() : "NeuroAI Adaptive Engine",
+						"Verified Category:", data.doctorVerifiedCategory() != null && !data.doctorVerifiedCategory().isBlank()
+								? data.doctorVerifiedCategory().replace("_", " + ") : "Awaiting Clinician Sign-off");
 				document.add(aiTable);
+
+				if (data.asdRating() != null || data.adhdRating() != null || data.asdAdhdRating() != null || data.normalRating() != null) {
+					PdfPTable ratingsTable = new PdfPTable(3);
+					ratingsTable.setWidthPercentage(100f);
+					ratingsTable.setWidths(new float[] { 34f, 20f, 46f });
+					ratingsTable.setSpacingAfter(8f);
+					ratingsTable.addCell(createHeaderCell("Screening Category"));
+					ratingsTable.addCell(createHeaderCell("Rating (0 - 10)"));
+					ratingsTable.addCell(createHeaderCell("Signal Scale"));
+					addRatingRow(ratingsTable, "ASD (Autism Spectrum)", data.asdRating(), false);
+					addRatingRow(ratingsTable, "ADHD (Attention / Hyperactivity)", data.adhdRating(), true);
+					addRatingRow(ratingsTable, "ASD + ADHD (Combined Overlap)", data.asdAdhdRating(), false);
+					addRatingRow(ratingsTable, "Normal / Typical Development", data.normalRating(), true);
+					document.add(ratingsTable);
+				}
+
+				if (data.aiRationale() != null && !data.aiRationale().isBlank()) {
+					Paragraph rationale = new Paragraph("AI Screening Rationale: " + data.aiRationale(), getFont(Font.ITALIC, 8.5f, COLOR_MUTED));
+					rationale.setSpacingAfter(12f);
+					document.add(rationale);
+				}
 			}
 
 			// 2d. Doctor-Approved Caregiver Home Support Tips (when present on reviewed reports)
@@ -298,10 +369,8 @@ public class PdfReportGenerator {
 			metaTable.setSpacingAfter(14f);
 
 			addMetaRow(metaTable, "Report Reference:", data.reportReference(), "Case Reference:", data.caseReference());
-			addMetaRow(metaTable, "Assessment Ref:", data.assessmentId().toString().substring(0, 8).toUpperCase(),
-					"Submission Ref:", data.submissionReference());
 			addMetaRow(metaTable, "Child Identifier:", data.childDisplayName() != null ? data.childDisplayName() : "Anonymous",
-					"Screening Status:", isReviewed ? "CLINICALLY_REVIEWED" : "SUBMITTED");
+					"Screening Status:", isReviewed ? "Clinically Reviewed" : "Submitted for Review");
 			addMetaRow(metaTable, "Submitted At:", data.submittedAt() != null ? DATE_FORMATTER.format(data.submittedAt()) : "—",
 					"Generated At:", DATE_FORMATTER.format(data.generatedAt()));
 
@@ -361,89 +430,69 @@ public class PdfReportGenerator {
 			intakeTable.setWidths(new float[] { 22f, 28f, 22f, 28f });
 			intakeTable.setSpacingAfter(14f);
 
-			String childAgeStr = data.ageMonths() != null ? data.ageMonths() + " months (" + (data.ageMonths() / 12) + " yr " + (data.ageMonths() % 12) + " mo)" : "Not stated";
+			String childAgeStr = data.ageMonths() != null ? (data.ageMonths() / 12) + " yrs " + (data.ageMonths() % 12) + " mo (" + data.ageMonths() + " months)" : "Not stated";
 			String firstNoticeStr = data.firstConcernAgeMonths() != null ? data.firstConcernAgeMonths() + " months" : "Not stated";
 			String concernsStr = data.presentingConcerns() != null && !data.presentingConcerns().isEmpty()
-					? String.join(", ", data.presentingConcerns())
+					? data.presentingConcerns().stream()
+							.map(c -> c.replace("_", " ").toLowerCase())
+							.map(c -> c.isEmpty() ? c : Character.toUpperCase(c.charAt(0)) + c.substring(1))
+							.collect(java.util.stream.Collectors.joining(", "))
 					: "General developmental screening";
 
 			addMetaRow(intakeTable, "Child Age:", childAgeStr, "First Noticed:", firstNoticeStr);
-			addMetaRow(intakeTable, "District/Location:", data.district() != null ? data.district() : "Not specified",
+			addMetaRow(intakeTable, "Location:", data.district() != null ? data.district() : "Not specified",
 					"Primary Concerns:", concernsStr);
 
 			document.add(intakeTable);
 
-			// 5. Pinned Questionnaires
-			if (data.questionnaireVersions() != null && !data.questionnaireVersions().isEmpty()) {
-				Paragraph qVersionsTitle = new Paragraph("Instrument & Question Bank Specifications", getFont(Font.BOLD, 11, COLOR_PRIMARY));
-				qVersionsTitle.setSpacingAfter(4f);
-				document.add(qVersionsTitle);
-
-				PdfPTable qvTable = new PdfPTable(2);
-				qvTable.setWidthPercentage(60f);
-				qvTable.setHorizontalAlignment(Element.ALIGN_LEFT);
-				qvTable.setWidths(new float[] { 60f, 40f });
-				qvTable.setSpacingAfter(14f);
-
-				PdfPCell h1 = createHeaderCell("Questionnaire Code");
-				PdfPCell h2 = createHeaderCell("Pinned Version");
-				qvTable.addCell(h1);
-				qvTable.addCell(h2);
-
-				for (Map.Entry<String, Integer> entry : data.questionnaireVersions().entrySet()) {
-					qvTable.addCell(createBodyCell(entry.getKey(), false));
-					qvTable.addCell(createBodyCell("Version " + entry.getValue(), false));
-				}
-				document.add(qvTable);
-			}
-
-			// 6. Detailed Questionnaire Responses Table
-			Paragraph questionsTitle = new Paragraph("Standardized Questionnaire Item Responses", getFont(Font.BOLD, 12, COLOR_PRIMARY));
+			// 5. Clean Numbered Questionnaire Responses Table (Doctor-friendly, no internal item codes)
+			Paragraph questionsTitle = new Paragraph("Screening Questions & Caregiver Responses", getFont(Font.BOLD, 12, COLOR_PRIMARY));
 			questionsTitle.setSpacingAfter(6f);
 			document.add(questionsTitle);
 
-			PdfPTable questionsTable = new PdfPTable(4);
+			PdfPTable questionsTable = new PdfPTable(3);
 			questionsTable.setWidthPercentage(100f);
-			questionsTable.setWidths(new float[] { 16f, 48f, 16f, 20f });
+			questionsTable.setWidths(new float[] { 8f, 72f, 20f });
 			questionsTable.setHeaderRows(1);
 			questionsTable.setSpacingAfter(14f);
 
-			questionsTable.addCell(createHeaderCell("Item ID"));
-			questionsTable.addCell(createHeaderCell("Prompt / Question Text"));
-			questionsTable.addCell(createHeaderCell("Status"));
-			questionsTable.addCell(createHeaderCell("Recorded Response"));
+			PdfPCell numHeader = createHeaderCell("#");
+			numHeader.setHorizontalAlignment(Element.ALIGN_CENTER);
+			questionsTable.addCell(numHeader);
+			questionsTable.addCell(createHeaderCell("Screening Question"));
+			questionsTable.addCell(createHeaderCell("Caregiver Answer"));
 
 			if (data.items() != null && !data.items().isEmpty()) {
 				for (int i = 0; i < data.items().size(); i++) {
 					QuestionAnswerItem item = data.items().get(i);
 					boolean alternate = (i % 2 == 1);
 
-					// Item ID & version
-					String idLabel = item.questionId() + "\n(" + item.questionnaireCode() + " v" + item.questionnaireVersion() + ")";
-					PdfPCell idCell = createBodyCell(idLabel, alternate);
-					idCell.setVerticalAlignment(Element.ALIGN_TOP);
-					questionsTable.addCell(idCell);
+					// Simple sequential number (1, 2, 3...)
+					PdfPCell numCell = createBodyCell(String.valueOf(i + 1), alternate);
+					numCell.setHorizontalAlignment(Element.ALIGN_CENTER);
+					numCell.setVerticalAlignment(Element.ALIGN_TOP);
+					numCell.setPadding(7f);
+					questionsTable.addCell(numCell);
 
-					// Prompt text (check if contains Hindi/Devanagari characters)
-					String prompt = item.questionText() != null ? item.questionText() : "(Prompt text preserved in immutable snapshot)";
+					// Clean Question Text
+					String prompt = item.questionText() != null && !item.questionText().isBlank()
+							? item.questionText()
+							: "Screening item " + (i + 1);
 					PdfPCell textCell = createDynamicTextCell(prompt, alternate);
 					textCell.setVerticalAlignment(Element.ALIGN_TOP);
+					textCell.setPadding(7f);
 					questionsTable.addCell(textCell);
 
-					// Answer status
-					PdfPCell statusCell = createBodyCell(item.answerStatus() != null ? item.answerStatus() : "RECORDED", alternate);
-					statusCell.setVerticalAlignment(Element.ALIGN_TOP);
-					questionsTable.addCell(statusCell);
-
-					// Recorded Response
+					// Recorded Caregiver Answer
 					String responseText = formatAnswer(item);
 					PdfPCell respCell = createDynamicTextCell(responseText, alternate);
 					respCell.setVerticalAlignment(Element.ALIGN_TOP);
+					respCell.setPadding(7f);
 					questionsTable.addCell(respCell);
 				}
 			} else {
-				PdfPCell emptyCell = new PdfPCell(new Phrase("No question responses recorded in snapshot.", getFont(Font.ITALIC, 9, COLOR_MUTED)));
-				emptyCell.setColspan(4);
+				PdfPCell emptyCell = new PdfPCell(new Phrase("No screening responses recorded.", getFont(Font.ITALIC, 9, COLOR_MUTED)));
+				emptyCell.setColspan(3);
 				emptyCell.setPadding(10f);
 				questionsTable.addCell(emptyCell);
 			}
@@ -465,6 +514,19 @@ public class PdfReportGenerator {
 			log.error("Failed to generate PDF report: ", ex);
 			throw new IllegalStateException("Failed to render assessment summary PDF: " + ex.getMessage(), ex);
 		}
+	}
+
+	private void addRatingRow(PdfPTable table, String label, Double rating, boolean alternate) {
+		double val = rating != null ? Math.max(0.0, Math.min(10.0, rating)) : 0.0;
+		int filled = (int) Math.round(val);
+		StringBuilder bar = new StringBuilder("[");
+		for (int i = 0; i < 10; i++) {
+			bar.append(i < filled ? "#" : "-");
+		}
+		bar.append("]");
+		table.addCell(createBodyCell(label, alternate));
+		table.addCell(createBodyCell(String.format("%.1f / 10", val), alternate));
+		table.addCell(createBodyCell(bar.toString(), alternate));
 	}
 
 	private String formatAnswer(QuestionAnswerItem item) {

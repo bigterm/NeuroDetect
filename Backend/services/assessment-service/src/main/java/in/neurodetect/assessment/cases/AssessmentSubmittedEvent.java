@@ -7,4 +7,19 @@ public record AssessmentSubmittedEvent(
 		UUID assessmentId,
 		String submissionReference,
 		UUID participantReference,
-		Instant submittedAt) {}
+		Instant submittedAt,
+		String aiPredictedCategory,
+		Double aiConfidence,
+		Double asdRating,
+		Double adhdRating,
+		Double asdAdhdRating,
+		Double normalRating) {
+	public AssessmentSubmittedEvent(
+			UUID assessmentId,
+			String submissionReference,
+			UUID participantReference,
+			Instant submittedAt) {
+		this(assessmentId, submissionReference, participantReference, submittedAt,
+				null, null, null, null, null, null);
+	}
+}

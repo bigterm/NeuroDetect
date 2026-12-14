@@ -22,6 +22,8 @@ interface MessagingWorkspaceProps {
 export function MessagingWorkspace({ role }: MessagingWorkspaceProps) {
   const searchParams = useSearchParams();
   const initialThreadId = searchParams.get("threadId");
+  const initialCaseId = searchParams.get("caseId");
+  const caseDeepLinkHandledRef = useRef(false);
 
   const [threads, setThreads] = useState<ThreadSummary[]>([]);
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(initialThreadId);
@@ -46,17 +48,38 @@ export function MessagingWorkspace({ role }: MessagingWorkspaceProps) {
   const loadThreads = useCallback(async () => {
     try {
       const res = await messagingApi.listThreads(0, 50);
-      setThreads(res.content);
+      let threadList = res.content;
+
+      if (initialCaseId && !caseDeepLinkHandledRef.current) {
+        caseDeepLinkHandledRef.current = true;
+        const matched = threadList.find((t) => t.caseId === initialCaseId);
+        if (matched) {
+          setThreads(threadList);
+          setSelectedThreadId(matched.id);
+          return;
+        }
+        try {
+          const created = await messagingApi.createOrFindThread({ caseId: initialCaseId });
+          threadList = [created, ...threadList.filter((t) => t.id !== created.id)];
+          setThreads(threadList);
+          setSelectedThreadId(created.id);
+          return;
+        } catch {
+          // Fall back to standard thread list if thread cannot be created yet
+        }
+      }
+
+      setThreads(threadList);
       setSelectedThreadId((prev) => {
-        if (prev && res.content.some((t) => t.id === prev)) return prev;
-        return res.content[0]?.id ?? null;
+        if (prev && threadList.some((t) => t.id === prev)) return prev;
+        return threadList[0]?.id ?? null;
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Messaging is temporarily unavailable.");
     } finally {
       setLoadingThreads(false);
     }
-  }, []);
+  }, [initialCaseId]);
 
   const loadMessages = useCallback(async (threadId: string) => {
     setLoadingMessages(true);
@@ -92,10 +115,28 @@ export function MessagingWorkspace({ role }: MessagingWorkspaceProps) {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length]);
 
-  // Live SSE updates with graceful fallback
+  // Live SSE updates with automatic 15s polling fallback when SSE disconnects
   useEffect(() => {
-    if (typeof EventSource === "undefined") return;
     let es: EventSource | null = null;
+    let pollTimer: number | null = null;
+
+    const startPollingFallback = () => {
+      if (pollTimer !== null || typeof window === "undefined") return;
+      pollTimer = window.setInterval(() => {
+        loadThreads();
+        if (selectedThreadId) {
+          loadMessages(selectedThreadId);
+        }
+      }, 15_000);
+    };
+
+    if (typeof EventSource === "undefined") {
+      startPollingFallback();
+      return () => {
+        if (pollTimer !== null) window.clearInterval(pollTimer);
+      };
+    }
+
     try {
       es = new EventSource("/api/messaging/stream");
       es.addEventListener("message", (evt) => {
@@ -113,12 +154,18 @@ export function MessagingWorkspace({ role }: MessagingWorkspaceProps) {
       });
       es.onerror = () => {
         es?.close();
+        es = null;
+        startPollingFallback();
       };
     } catch {
-      // fallback
+      startPollingFallback();
     }
-    return () => es?.close();
-  }, [selectedThreadId, loadThreads]);
+
+    return () => {
+      es?.close();
+      if (pollTimer !== null) window.clearInterval(pollTimer);
+    };
+  }, [selectedThreadId, loadThreads, loadMessages]);
 
   async function openNewThreadModal() {
     setShowNewModal(true);
@@ -126,14 +173,22 @@ export function MessagingWorkspace({ role }: MessagingWorkspaceProps) {
       const endpoint = role === "DOCTOR" ? "/api/cases/assigned" : "/api/cases/my";
       const res = await fetch(endpoint, { cache: "no-store" });
       if (res.ok) {
-        const data = (await res.json()) as CaseOption[];
-        setCases(Array.isArray(data) ? data : []);
-        if (Array.isArray(data) && data.length > 0) {
-          setSelectedCaseId(data[0].id);
-        }
+        const raw = (await res.json()) as CaseOption[];
+        const list = Array.isArray(raw) ? raw : [];
+        const eligible =
+          role === "PARENT"
+            ? list.filter(
+                (c) =>
+                  Boolean(c.assignedDoctorName) ||
+                  (c.status !== "SUBMITTED" && c.status !== "AWAITING_ASSIGNMENT"),
+              )
+            : list;
+        setCases(eligible);
+        setSelectedCaseId(eligible.length > 0 ? eligible[0].id : "");
       }
     } catch {
       setCases([]);
+      setSelectedCaseId("");
     }
   }
 
@@ -331,7 +386,7 @@ export function MessagingWorkspace({ role }: MessagingWorkspaceProps) {
 
                   <div className="flex items-center gap-2">
                     <Link
-                      href={role === "DOCTOR" ? "/doctor/reviews" : "/parent/cases"}
+                      href={role === "DOCTOR" ? "/doctor/reviews" : `/parent/cases/${selectedThread.caseId}`}
                       className="admin-btn-secondary h-7 px-2.5 text-[11px] font-bold uppercase rounded-[3px] inline-flex items-center"
                     >
                       Open Case

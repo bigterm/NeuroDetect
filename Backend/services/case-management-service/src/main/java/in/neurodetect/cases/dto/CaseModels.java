@@ -17,8 +17,24 @@ public final class CaseModels {
 			@NotBlank String submissionReference,
 			@NotNull UUID childReference,
 			@NotBlank String caregiverReference,
-			Instant submittedAt
-	) {}
+			Instant submittedAt,
+			String aiPredictedCategory,
+			Double aiConfidence,
+			Double asdRating,
+			Double adhdRating,
+			Double asdAdhdRating,
+			Double normalRating
+	) {
+		public CreateCaseRequest(
+				UUID assessmentId,
+				String submissionReference,
+				UUID childReference,
+				String caregiverReference,
+				Instant submittedAt) {
+			this(assessmentId, submissionReference, childReference, caregiverReference, submittedAt,
+					null, null, null, null, null, null);
+		}
+	}
 
 	public record UpdateCaseStatusRequest(
 			@NotNull CaseStatus newStatus,
@@ -36,8 +52,31 @@ public final class CaseModels {
 			Instant createdAt,
 			Instant updatedAt,
 			String childDisplayName,
-			String assignedDoctorName
-	) {}
+			String assignedDoctorName,
+			String aiPredictedCategory,
+			Double aiConfidence,
+			Double asdRating,
+			Double adhdRating,
+			Double asdAdhdRating,
+			Double normalRating
+	) {
+		public CaseSummaryResponse(
+				UUID id,
+				String caseReference,
+				UUID assessmentId,
+				String submissionReference,
+				UUID childReference,
+				String caregiverReference,
+				CaseStatus status,
+				Instant createdAt,
+				Instant updatedAt,
+				String childDisplayName,
+				String assignedDoctorName) {
+			this(id, caseReference, assessmentId, submissionReference, childReference, caregiverReference,
+					status, createdAt, updatedAt, childDisplayName, assignedDoctorName,
+					null, null, null, null, null, null);
+		}
+	}
 
 	public record CaseDetailResponse(
 			UUID id,

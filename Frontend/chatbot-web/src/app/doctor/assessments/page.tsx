@@ -36,8 +36,8 @@ export default function DoctorAssessmentsPage() {
       const data = await identityApi.getDoctorCases({
         search: search.trim() || undefined,
         status: statusFilter || undefined,
-        page,
-        size: 50,
+        page: 0,
+        size: 100,
       });
       setCases(data);
     } catch (err: unknown) {
@@ -46,7 +46,7 @@ export default function DoctorAssessmentsPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, statusFilter, page]);
+  }, [search, statusFilter]);
 
   useEffect(() => {
     loadAssessments();
@@ -257,7 +257,7 @@ export default function DoctorAssessmentsPage() {
                   {paginatedCases.map((c) => (
                     <tr key={c.caseId}>
                       <td className="font-mono text-xs font-bold text-[var(--admin-text-primary)]">
-                        {c.caseReference}
+                        {c.assessmentId ? `${c.assessmentId.slice(0, 8).toUpperCase()}…` : "PENDING"}
                       </td>
                       <td>
                         <div className="font-semibold text-[var(--admin-text-primary)]">
@@ -289,13 +289,22 @@ export default function DoctorAssessmentsPage() {
                       </td>
                       <td className="text-right">
                         <div className="inline-flex items-center gap-2 justify-end">
-                          <Link
-                            href={`/doctor/assessments/${c.caseId}`}
-                            className="h-[36px] min-w-[120px] px-3.5 text-[11px] font-bold uppercase tracking-wider rounded-[4px] bg-[var(--admin-action-bg)] text-[var(--admin-action-text)] hover:bg-[var(--admin-action-hover)] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-sm"
-                          >
-                            <span>INSPECT RESPONSES</span>
-                            <span aria-hidden="true">&rarr;</span>
-                          </Link>
+                          {c.assessmentId ? (
+                            <Link
+                              href={`/doctor/assessments/${c.assessmentId}`}
+                              className="h-[36px] min-w-[120px] px-3.5 text-[11px] font-bold uppercase tracking-wider rounded-[4px] bg-[var(--admin-action-bg)] text-[var(--admin-action-text)] hover:bg-[var(--admin-action-hover)] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+                            >
+                              <span>INSPECT RESPONSES</span>
+                              <span aria-hidden="true">&rarr;</span>
+                            </Link>
+                          ) : (
+                            <span
+                              aria-disabled="true"
+                              className="h-[36px] min-w-[120px] px-3.5 text-[11px] font-bold uppercase tracking-wider rounded-[4px] border border-[var(--admin-border)] bg-[var(--admin-surface-subtle)] text-[var(--admin-text-muted)] inline-flex items-center justify-center opacity-60"
+                            >
+                              AWAITING INTAKE
+                            </span>
+                          )}
                           <Link
                             href={`/doctor/cases/${c.caseId}`}
                             className="h-[36px] min-w-[80px] px-3 text-[11px] font-bold uppercase tracking-wider rounded-[4px] border border-[var(--admin-secondary-border)] bg-[var(--admin-secondary-bg)] hover:bg-[var(--admin-secondary-hover)] text-[var(--admin-secondary-text)] inline-flex items-center justify-center transition-colors cursor-pointer shadow-sm"

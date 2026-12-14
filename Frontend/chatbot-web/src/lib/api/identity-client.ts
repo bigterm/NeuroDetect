@@ -27,6 +27,8 @@ export interface Child {
   displayName: string;
   birthDate: string | null;
   relationshipType: string;
+  state?: string | null;
+  district?: string | null;
 }
 
 export interface ChildDetail {
@@ -34,6 +36,8 @@ export interface ChildDetail {
   displayName: string;
   birthDate: string | null;
   relationshipType: string;
+  state?: string | null;
+  district?: string | null;
   hasActiveConsent: boolean;
   consentGrantedAt: string | null;
   assessmentCount: number;
@@ -43,12 +47,16 @@ export interface CreateChildInput {
   displayName: string;
   birthDate?: string | null;
   relationshipType: string;
+  state?: string | null;
+  district?: string | null;
 }
 
 export interface UpdateChildInput {
   displayName: string;
   birthDate?: string | null;
   relationshipType: string;
+  state?: string | null;
+  district?: string | null;
 }
 
 export interface ConsentVersion {

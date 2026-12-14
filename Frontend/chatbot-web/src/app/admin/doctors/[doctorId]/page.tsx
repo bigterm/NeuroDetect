@@ -400,7 +400,7 @@ export default function AdminDoctorDetailPage({
                     Manage eligible child ASD/ADHD screening cases assigned to this clinician.
                   </p>
                   <Link
-                    href={`/admin/assignments?doctor=${encodeURIComponent(doctor.displayName || "")}`}
+                    href={`/admin/assignments?doctorId=${encodeURIComponent(doctor.id)}`}
                     className="admin-btn-secondary w-full text-center h-8 px-3 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <span>Manage Assignments</span>

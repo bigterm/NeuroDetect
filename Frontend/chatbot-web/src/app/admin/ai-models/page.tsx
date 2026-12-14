@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { AdminAlert } from "@/components/admin/AdminAlert";
 import { CpuIcon } from "@/components/admin/admin-icons";
-import { aiModelApi, type AiModelOverview } from "@/lib/api/ai-model-client";
+import { aiModelApi, type AiModelOverview, type InferenceLogView } from "@/lib/api/ai-model-client";
 
 export default function AdminAiModelsPage() {
   const [overview, setOverview] = useState<AiModelOverview | null>(null);
@@ -24,6 +24,63 @@ export default function AdminAiModelsPage() {
   const [selectedDatasetIds, setSelectedDatasetIds] = useState<string[]>([]);
   const [training, setTraining] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [selectedInference, setSelectedInference] = useState<InferenceLogView | null>(null);
+  const [dragActive, setDragActive] = useState(false);
+  const [activeTab, setActiveTab] = useState<"studio" | "thinking" | "overrides">("studio");
+
+  async function handleFilesUpload(files: FileList | File[]) {
+    const list = Array.from(files);
+    if (list.length === 0) return;
+    setUploading(true);
+    setError(null);
+    setNotice(null);
+    try {
+      let count = 0;
+      for (const f of list) {
+        await aiModelApi.uploadDataset(f, list.length === 1 ? datasetName : "", consentChecked);
+        count++;
+      }
+      setNotice(`Added ${count} training file${count === 1 ? "" : "s"} (PDF/JSONL/TXT) — validated & PII scrubbed.`);
+      setUploadFile(null);
+      setDatasetName("");
+      await loadOverview();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Training file upload failed");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function handleImportAssessment(inferenceId: string) {
+    setBusyAction(`import-${inferenceId}`);
+    setError(null);
+    setNotice(null);
+    try {
+      const created = await aiModelApi.importInferenceToDataset(inferenceId);
+      setNotice(`Added "${created.name}" to the Fine-Tuning Materials table.`);
+      await loadOverview();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to add assessment to training table");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleDeleteDataset(datasetId: string, name: string) {
+    setBusyAction(`delete-${datasetId}`);
+    setError(null);
+    setNotice(null);
+    try {
+      await aiModelApi.deleteDataset(datasetId);
+      setSelectedDatasetIds((prev) => prev.filter((id) => id !== datasetId));
+      setNotice(`Removed "${name}" from the Fine-Tuning Materials table.`);
+      await loadOverview();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to remove dataset");
+    } finally {
+      setBusyAction(null);
+    }
+  }
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
@@ -213,132 +270,314 @@ export default function AdminAiModelsPage() {
           </div>
         </div>
 
-        {/* Upload JSONL & Trigger Fine-Tuning Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {/* Upload JSONL Dataset */}
-          <form onSubmit={handleUpload} className="admin-card space-y-3">
-            <div className="border-b border-[var(--admin-border)] pb-2">
-              <h2 className="text-sm font-bold uppercase text-[var(--admin-text-primary)]">
-                1. UPLOAD JSONL TRAINING DATASET
-              </h2>
-              <p className="text-xs text-[var(--admin-text-muted)] mt-0.5">
-                Supports SFT (prompt/completion or chat messages) and DPO (prompt/chosen/rejected). Automatic PII redaction runs on upload.
-              </p>
-            </div>
-            <div>
-              <label className="block text-[11px] font-mono uppercase text-[var(--admin-text-muted)] mb-1">
-                Dataset Name (Optional)
-              </label>
-              <input
-                type="text"
-                value={datasetName}
-                onChange={(e) => setDatasetName(e.target.value)}
-                placeholder="e.g., casst-trilingual-sft-batch-1"
-                className="admin-input w-full text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-mono uppercase text-[var(--admin-text-muted)] mb-1">
-                JSONL File (.jsonl)
-              </label>
-              <input
-                type="file"
-                accept=".jsonl,.json,.txt"
-                onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
-                className="block w-full text-xs text-[var(--admin-text-secondary)] file:mr-3 file:py-1.5 file:px-3 file:rounded-[4px] file:border file:border-[var(--admin-border)] file:text-xs file:font-bold file:bg-[var(--admin-surface-subtle)]"
-              />
-            </div>
-            <label className="flex items-center gap-2 text-xs text-[var(--admin-text-secondary)] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={consentChecked}
-                onChange={(e) => setConsentChecked(e.target.checked)}
-              />
-              <span>Confirm records are de-identified and authorized for clinical model improvement (DPDP consent gate)</span>
-            </label>
-            <button
-              type="submit"
-              disabled={uploading || !uploadFile}
-              className="admin-btn-primary h-[38px] px-4 text-xs font-bold uppercase rounded-[4px] disabled:opacity-50"
-            >
-              {uploading ? "VALIDATING & SCRUBBING…" : "UPLOAD & VALIDATE JSONL"}
-            </button>
-          </form>
+        {/* Clean 3-Tab Studio Switcher */}
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--admin-border)] pb-2.5">
+          {[
+            { id: "studio" as const, label: "1. ACTIVE MODEL & FINE-TUNING" },
+            {
+              id: "thinking" as const,
+              label: `2. QWEN THINKING LOGS (${overview?.recentInferences?.length ?? 0})`,
+            },
+            {
+              id: "overrides" as const,
+              label: `3. DOCTOR OVERRIDES & BENCHMARKS (${overview?.totalDoctorFeedbackCases ?? 0})`,
+            },
+          ].map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`h-9 px-3.5 rounded-[4px] border text-[11px] font-mono font-bold uppercase tracking-wider transition-colors ${
+                  active
+                    ? "border-[var(--admin-action-bg)] bg-[var(--admin-action-bg)] text-[var(--admin-action-text)]"
+                    : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-secondary)] hover:border-[var(--admin-text-muted)]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
 
-          {/* Start Zero-Downtime Qwen Fine-Tuning */}
-          <form onSubmit={handleStartTraining} className="admin-card space-y-3">
-            <div className="border-b border-[var(--admin-border)] pb-2">
+        {/* Active Backend Model Switcher (Base Model <-> Fine-Tuned Model) */}
+        {activeTab === "studio" && overview && overview.versions.length > 0 && (
+          <div className="admin-card space-y-3">
+            <div className="border-b border-[var(--admin-border)] pb-2 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold uppercase text-[var(--admin-text-primary)]">
+                  ACTIVE BACKEND MODEL SWITCHER (BASE vs FINE-TUNED)
+                </h2>
+                <p className="text-xs text-[var(--admin-text-muted)]">
+                  Select which Ollama model serves all live screening predictions and PDF rationales. Switches atomically in PostgreSQL with zero downtime.
+                </p>
+              </div>
+              <span className="font-mono text-[11px] font-bold text-emerald-500">
+                ● ACTIVE: {overview.liveModel?.modelTag ?? "qwen3:4b"}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {overview.versions.map((v) => {
+                const isLive = v.role === "LIVE";
+                return (
+                  <div
+                    key={v.id}
+                    className={`p-3 rounded-[4px] border flex flex-col justify-between gap-2.5 ${
+                      isLive
+                        ? "border-[var(--admin-action-bg)] bg-[var(--admin-surface-subtle)] ring-1 ring-[var(--admin-action-bg)]"
+                        : "border-[var(--admin-border)] bg-[var(--admin-surface)]"
+                    }`}
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-bold text-[var(--admin-text-primary)]">
+                          {v.modelTag}
+                        </span>
+                        <span
+                          className={`text-[10px] font-mono font-bold uppercase px-1.5 py-0.5 rounded border ${
+                            isLive
+                              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-500"
+                              : "border-[var(--admin-border)] text-[var(--admin-text-muted)]"
+                          }`}
+                        >
+                          {isLive ? "● LIVE IN BACKEND" : v.modelTag === v.baseModel ? "BASE MODEL" : "FINE-TUNED"}
+                        </span>
+                      </div>
+                      <div className="text-[11px] font-mono text-[var(--admin-text-muted)]">
+                        Base: {v.baseModel} · {v.trainingSamplesCount} training samples
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--admin-border-subtle)]">
+                      <span className="text-[10px] font-mono text-[var(--admin-text-muted)]">
+                        {v.safetyGatePassed ? "✓ Safety Gate Passed" : "⚠ Gate Pending"}
+                      </span>
+                      {!isLive && (
+                        <button
+                          type="button"
+                          disabled={!v.safetyGatePassed || busyAction !== null}
+                          onClick={() => void handlePromote(v.id, v.modelTag)}
+                          className="admin-btn-primary h-7 px-3 text-[10px] font-bold uppercase rounded-[4px] disabled:opacity-40"
+                        >
+                          {busyAction === `promote-${v.id}` ? "SWITCHING…" : "USE IN BACKEND"}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Unified Fine-Tuning Workspace: Drag-and-Drop (JSONL / PDF / TXT) + Single Table + Completed Assessments */}
+        {activeTab === "studio" && (
+        <div className="admin-card space-y-4">
+          <div className="border-b border-[var(--admin-border)] pb-2 flex flex-wrap items-center justify-between gap-2">
+            <div>
               <h2 className="text-sm font-bold uppercase text-[var(--admin-text-primary)]">
-                2. START ZERO-DOWNTIME QWEN FINE-TUNING
+                UNIFIED FINE-TUNING MATERIALS (DROP JSONL / PDF / ASSESSMENTS)
               </h2>
-              <p className="text-xs text-[var(--admin-text-muted)] mt-0.5">
-                Live model ({overview?.liveModel?.modelTag ?? "qwen3:4b"}) continues answering caregivers uninterrupted while the new candidate trains and benchmarks.
+              <p className="text-xs text-[var(--admin-text-muted)]">
+                Drop .jsonl datasets, clinical .pdf documents, or add completed screening assessments below. All materials are automatically PII-scrubbed into SFT/DPO JSONL.
               </p>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] font-mono uppercase text-[var(--admin-text-muted)] mb-1">
-                  Candidate Model Tag
-                </label>
+            <span className="font-mono text-[11px] text-[var(--admin-text-muted)]">
+              {selectedDatasetIds.length} / {overview?.datasets.length ?? 0} SELECTED FOR TRAINING
+            </span>
+          </div>
+
+          {/* Drag-and-Drop Zone */}
+          <form onSubmit={handleUpload} className="space-y-3">
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragActive(true);
+              }}
+              onDragLeave={() => setDragActive(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragActive(false);
+                if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                  void handleFilesUpload(e.dataTransfer.files);
+                }
+              }}
+              className={`p-5 rounded-[4px] border-2 border-dashed transition-colors text-center space-y-2 ${
+                dragActive
+                  ? "border-[var(--admin-action-bg)] bg-[var(--admin-surface-subtle)]"
+                  : "border-[var(--admin-border)] bg-[var(--admin-surface-subtle)]/50"
+              }`}
+            >
+              <div className="text-xs font-bold uppercase text-[var(--admin-text-primary)]">
+                {uploading ? "EXTRACTING TEXT, SCRUBBING PII & VALIDATING…" : "DROP .JSONL, .PDF, OR .TXT TRAINING FILES HERE"}
+              </div>
+              <p className="text-[11px] text-[var(--admin-text-muted)]">
+                PDFs are automatically text-extracted and chunked into SFT training pairs with full PII redaction.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                 <input
                   type="text"
-                  value={candidateTag}
-                  onChange={(e) => setCandidateTag(e.target.value)}
-                  className="admin-input w-full text-xs font-mono"
+                  value={datasetName}
+                  onChange={(e) => setDatasetName(e.target.value)}
+                  placeholder="Optional label (e.g., casst-guidelines-pdf)"
+                  className="admin-input h-8 px-2.5 text-xs w-56"
                 />
-              </div>
-              <div>
-                <label className="block text-[11px] font-mono uppercase text-[var(--admin-text-muted)] mb-1">
-                  Training Mode
-                </label>
-                <select
-                  value={trainingMode}
-                  onChange={(e) => setTrainingMode(e.target.value as "SFT" | "DPO" | "SFT_PLUS_DPO")}
-                  className="admin-input w-full text-xs"
+                <input
+                  type="file"
+                  multiple
+                  accept=".jsonl,.json,.pdf,.txt,.md"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] ?? null;
+                    setUploadFile(f);
+                  }}
+                  className="text-xs text-[var(--admin-text-secondary)] file:mr-2 file:py-1 file:px-3 file:rounded-[4px] file:border file:border-[var(--admin-border)] file:text-xs file:font-bold file:bg-[var(--admin-surface)]"
+                />
+                <button
+                  type="submit"
+                  disabled={uploading || !uploadFile}
+                  className="admin-btn-primary h-8 px-4 text-[11px] font-bold uppercase rounded-[4px] disabled:opacity-50"
                 >
-                  <option value="SFT_PLUS_DPO">SFT + DPO (Recommended)</option>
-                  <option value="SFT">SFT Only</option>
-                  <option value="DPO">DPO Preference Tuning (Overrides)</option>
-                </select>
+                  {uploading ? "UPLOADING…" : "UPLOAD & VALIDATE JSONL"}
+                </button>
               </div>
+              <label className="inline-flex items-center gap-2 text-[11px] text-[var(--admin-text-muted)] cursor-pointer pt-1">
+                <input
+                  type="checkbox"
+                  checked={consentChecked}
+                  onChange={(e) => setConsentChecked(e.target.checked)}
+                />
+                <span>Confirm materials are authorized &amp; de-identified for clinical model improvement (DPDP consent gate)</span>
+              </label>
             </div>
-            <div>
-              <div className="text-[11px] font-mono uppercase text-[var(--admin-text-muted)] mb-1.5">
-                Select Validated Datasets ({selectedDatasetIds.length} selected)
-              </div>
-              <div className="max-h-28 overflow-y-auto space-y-1 border border-[var(--admin-border)] rounded-[4px] p-2 bg-[var(--admin-surface-subtle)]">
+          </form>
+
+          {/* Single Unified Training Materials Table */}
+          <div className="overflow-x-auto border border-[var(--admin-border)] rounded-[4px]">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-[var(--admin-border)] bg-[var(--admin-surface-subtle)] text-[10px] font-mono uppercase text-[var(--admin-text-muted)]">
+                  <th className="py-2 px-3 w-10">Use</th>
+                  <th className="py-2 px-3">File / Training Material</th>
+                  <th className="py-2 px-3">Source Type</th>
+                  <th className="py-2 px-3">Records</th>
+                  <th className="py-2 px-3">Status</th>
+                  <th className="py-2 px-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--admin-border-subtle)]">
                 {overview && overview.datasets.length > 0 ? (
                   overview.datasets.map((ds) => (
-                    <label key={ds.id} className="flex items-center justify-between gap-2 text-xs cursor-pointer">
-                      <span className="flex items-center gap-2 truncate">
+                    <tr key={ds.id} className="hover:bg-[var(--admin-surface-hover)]">
+                      <td className="py-2 px-3">
                         <input
                           type="checkbox"
                           checked={selectedDatasetIds.includes(ds.id)}
                           onChange={() => toggleDatasetSelection(ds.id)}
+                          aria-label={`Select ${ds.name}`}
                         />
-                        <span className="font-medium text-[var(--admin-text-primary)] truncate">{ds.name}</span>
-                      </span>
-                      <span className="font-mono text-[10px] text-[var(--admin-text-muted)] shrink-0">
-                        {ds.format} • {ds.validRecordCount} rows
-                      </span>
-                    </label>
+                      </td>
+                      <td className="py-2 px-3 font-mono font-semibold text-[var(--admin-text-primary)]">
+                        {ds.name}
+                      </td>
+                      <td className="py-2 px-3 font-mono text-[10px]">
+                        <span className="px-1.5 py-0.5 rounded border border-[var(--admin-border)] bg-[var(--admin-surface-subtle)] uppercase">
+                          {ds.sourceType.replace(/_/g, " ")}
+                        </span>
+                      </td>
+                      <td className="py-2 px-3 font-mono tabular-nums">
+                        {ds.validRecordCount} / {ds.recordCount}
+                      </td>
+                      <td className="py-2 px-3 font-mono text-[11px] text-emerald-500">
+                        ✓ PII SCRUBBED
+                      </td>
+                      <td className="py-2 px-3 text-right">
+                        <button
+                          type="button"
+                          disabled={busyAction !== null}
+                          onClick={() => void handleDeleteDataset(ds.id, ds.name)}
+                          className="text-[10px] font-mono font-bold uppercase text-red-500 hover:underline disabled:opacity-40"
+                        >
+                          REMOVE
+                        </button>
+                      </td>
+                    </tr>
                   ))
                 ) : (
-                  <p className="text-xs text-[var(--admin-text-muted)]">Upload a JSONL file or export doctor overrides first.</p>
+                  <tr>
+                    <td colSpan={6} className="py-6 text-center text-xs text-[var(--admin-text-muted)]">
+                      No training files added yet. Drop a .jsonl or .pdf above, or add a completed assessment below.
+                    </td>
+                  </tr>
                 )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Completed Assessments Ready to Drop into Training Table */}
+          {overview?.recentInferences && overview.recentInferences.length > 0 && (
+            <div className="p-3 rounded-[4px] border border-[var(--admin-border)] bg-[var(--admin-surface-subtle)] space-y-2">
+              <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--admin-text-muted)]">
+                COMPLETED ASSESSMENTS READY TO ADD TO FINE-TUNING TABLE ({overview.recentInferences.length})
               </div>
+              <div className="flex flex-wrap gap-2">
+                {overview.recentInferences.slice(0, 8).map((inf) => (
+                  <button
+                    key={inf.id}
+                    type="button"
+                    disabled={busyAction !== null}
+                    onClick={() => void handleImportAssessment(inf.id)}
+                    className="admin-btn-secondary h-8 px-3 text-[11px] font-mono inline-flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <span>+</span>
+                    <span>
+                      Assessment {inf.assessmentId.slice(0, 8).toUpperCase()} ({inf.predictedCategory.replace("_", "+")})
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Launch Zero-Downtime Fine-Tuning Bar */}
+          <form onSubmit={handleStartTraining} className="pt-3 border-t border-[var(--admin-border)] flex flex-wrap items-end gap-3">
+            <div className="flex-1 min-w-[180px]">
+              <label className="block text-[10px] font-mono uppercase text-[var(--admin-text-muted)] mb-1">
+                New Fine-Tuned Candidate Model Tag
+              </label>
+              <input
+                type="text"
+                value={candidateTag}
+                onChange={(e) => setCandidateTag(e.target.value)}
+                className="admin-input w-full h-9 text-xs font-mono"
+              />
+            </div>
+            <div className="w-56">
+              <label className="block text-[10px] font-mono uppercase text-[var(--admin-text-muted)] mb-1">
+                Training Mode
+              </label>
+              <select
+                value={trainingMode}
+                onChange={(e) => setTrainingMode(e.target.value as "SFT" | "DPO" | "SFT_PLUS_DPO")}
+                className="admin-input w-full h-9 text-xs"
+              >
+                <option value="SFT_PLUS_DPO">SFT + DPO (Recommended)</option>
+                <option value="SFT">SFT Only</option>
+                <option value="DPO">DPO Preference Tuning (Overrides)</option>
+              </select>
             </div>
             <button
               type="submit"
               disabled={training || !overview || overview.datasets.length === 0}
-              className="admin-btn-primary h-[38px] px-5 text-xs font-bold uppercase rounded-[4px] disabled:opacity-50"
+              className="admin-btn-primary h-9 px-5 text-xs font-bold uppercase rounded-[4px] disabled:opacity-50"
             >
               {training ? "TRAINING & BENCHMARKING…" : "START FINE-TUNING JOB"}
             </button>
           </form>
         </div>
+        )}
 
         {/* Model Versions & Safety Gate Table */}
+        {activeTab === "overrides" && (
         <div className="admin-card space-y-3">
           <div className="border-b border-[var(--admin-border)] pb-2 flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -418,8 +657,10 @@ export default function AdminAiModelsPage() {
             </table>
           </div>
         </div>
+        )}
 
         {/* Doctor Before/After Override Feedback Queue */}
+        {activeTab === "overrides" && (
         <div className="admin-card space-y-3">
           <div className="border-b border-[var(--admin-border)] pb-2 flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -489,6 +730,138 @@ export default function AdminAiModelsPage() {
             </p>
           )}
         </div>
+        )}
+
+        {/* Qwen Thinking Trace & Output Inspector */}
+        {activeTab === "thinking" && (
+        <div className="admin-card space-y-3">
+          <div className="border-b border-[var(--admin-border)] pb-2 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold uppercase text-[var(--admin-text-primary)]">
+                QWEN THINKING TRACE &amp; OUTPUT INSPECTOR
+              </h2>
+              <p className="text-xs text-[var(--admin-text-muted)]">
+                Full PII-scrubbed Qwen3 chain-of-thought (&lt;think&gt;) reasoning, raw output, and 0–10 ratings generated for each submitted screening PDF.
+              </p>
+            </div>
+            <span className="font-mono text-[11px] text-[var(--admin-text-muted)]">
+              {overview?.recentInferences?.length ?? 0} LOGGED RUNS
+            </span>
+          </div>
+
+          {overview?.recentInferences && overview.recentInferences.length > 0 ? (
+            <div className="space-y-3">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-[var(--admin-border)] text-[10px] font-mono uppercase text-[var(--admin-text-muted)]">
+                      <th className="py-2 pr-3">Assessment</th>
+                      <th className="py-2 px-3">Model / Engine</th>
+                      <th className="py-2 px-3">Prediction</th>
+                      <th className="py-2 px-3">0–10 Ratings</th>
+                      <th className="py-2 px-3">Latency</th>
+                      <th className="py-2 pl-3 text-right">Trace</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--admin-border-subtle)]">
+                    {overview.recentInferences.map((inf) => {
+                      const active = selectedInference?.id === inf.id;
+                      return (
+                        <tr
+                          key={inf.id}
+                          className={active ? "bg-[var(--admin-surface-subtle)]" : ""}
+                        >
+                          <td className="py-2 pr-3 font-mono">{inf.assessmentId.slice(0, 8)}…</td>
+                          <td className="py-2 px-3 font-mono">
+                            <span className="font-bold text-[var(--admin-text-primary)]">{inf.servedByModelTag}</span>
+                            <span className={`ml-2 text-[10px] px-1.5 py-0.5 rounded border ${
+                              inf.usedOllama
+                                ? "border-emerald-500/40 text-emerald-500"
+                                : "border-amber-500/40 text-amber-500"
+                            }`}>
+                              {inf.usedOllama ? "OLLAMA LIVE" : "FALLBACK"}
+                            </span>
+                          </td>
+                          <td className="py-2 px-3 font-mono font-bold text-[var(--admin-text-primary)]">
+                            {inf.predictedCategory.replace("_", " + ")} ({Math.round(inf.confidence * 100)}%)
+                          </td>
+                          <td className="py-2 px-3 font-mono text-[11px] text-[var(--admin-text-secondary)] tabular-nums">
+                            ASD {inf.asdRating.toFixed(1)} · ADHD {inf.adhdRating.toFixed(1)} · BOTH {inf.asdAdhdRating.toFixed(1)} · NORM {inf.normalRating.toFixed(1)}
+                          </td>
+                          <td className="py-2 px-3 font-mono text-[11px] text-[var(--admin-text-muted)] tabular-nums">
+                            {(inf.latencyMs / 1000).toFixed(2)}s
+                          </td>
+                          <td className="py-2 pl-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedInference(active ? null : inf)}
+                              className="admin-btn-secondary h-7 px-2.5 text-[10px] font-bold uppercase"
+                            >
+                              {active ? "HIDE TRACE" : "INSPECT THINKING →"}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {selectedInference && (
+                <div className="p-4 rounded-[4px] border border-[var(--admin-action-bg)] bg-[var(--admin-surface-subtle)] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--admin-border)] pb-2">
+                    <div className="font-mono text-xs font-bold text-[var(--admin-text-primary)] uppercase">
+                      TRACE · ASSESSMENT {selectedInference.assessmentId.slice(0, 8)}… · {selectedInference.servedByModelTag}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedInference(null)}
+                      className="text-xs font-mono text-[var(--admin-text-muted)] hover:text-[var(--admin-text-primary)] uppercase"
+                    >
+                      ✕ CLOSE
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--admin-text-muted)]">
+                        1. QWEN3 FULL THINKING (&lt;think&gt; CHAIN OF THOUGHT)
+                      </div>
+                      <pre className="p-3 rounded-[4px] border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[11px] font-mono text-[var(--admin-text-secondary)] whitespace-pre-wrap max-h-72 overflow-y-auto leading-relaxed">
+                        {selectedInference.qwenThinking || "(No thinking trace returned for this run)"}
+                      </pre>
+                    </div>
+
+                    <div className="space-y-3">
+                      <div className="space-y-1.5">
+                        <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--admin-text-muted)]">
+                          2. QWEN3 EXACT RAW OUTPUT
+                        </div>
+                        <pre className="p-3 rounded-[4px] border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[11px] font-mono text-[var(--admin-text-primary)] whitespace-pre-wrap max-h-40 overflow-y-auto leading-relaxed">
+                          {selectedInference.qwenRawOutput || "(Empty output)"}
+                        </pre>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--admin-text-muted)]">
+                          3. DE-IDENTIFIED INPUT SENT TO QWEN (PII SCRUBBED)
+                        </div>
+                        <pre className="p-3 rounded-[4px] border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[11px] font-mono text-[var(--admin-text-muted)] whitespace-pre-wrap max-h-28 overflow-y-auto leading-relaxed">
+                          {selectedInference.promptInput}
+                        </pre>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className="text-xs text-[var(--admin-text-muted)] py-3">
+              No Qwen inference traces logged yet. Submit a screening assessment to see Qwen3&apos;s full &lt;think&gt; reasoning trace and exact output here.
+            </p>
+          )}
+        </div>
+        )}
       </div>
     </div>
   );

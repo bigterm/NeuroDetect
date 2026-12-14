@@ -68,7 +68,9 @@ public class QuestionAudioService {
 			throw error("TTS_LANGUAGE_UNAVAILABLE",
 					"Approved question audio is unavailable in that language.", HttpStatus.UNPROCESSABLE_ENTITY);
 		}
-		String text = current.message().text();
+		String text = (question.voiceReadableText() != null && !question.voiceReadableText().isBlank())
+				? question.voiceReadableText()
+				: current.message().text();
 		CacheKey key = new CacheKey(
 				question.questionnaireCode(), question.questionnaireVersion(), question.questionId(), language,
 				cacheVersion, text);

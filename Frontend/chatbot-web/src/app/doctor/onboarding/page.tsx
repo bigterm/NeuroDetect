@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { AdminAlert } from "@/components/admin/AdminAlert";
@@ -21,7 +21,9 @@ export default function DoctorOnboardingPage() {
   const [specialty, setSpecialty] = useState("");
   const [hospitalAffiliation, setHospitalAffiliation] = useState("");
 
-  useEffect(() => {
+  const loadOnboarding = useCallback(() => {
+    setLoading(true);
+    setError(null);
     identityApi
       .getDoctorProfile()
       .then((data) => {
@@ -35,6 +37,10 @@ export default function DoctorOnboardingPage() {
       .catch((err) => setError(err.message || "Failed to load doctor profile"))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    loadOnboarding();
+  }, [loadOnboarding]);
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -76,7 +82,7 @@ export default function DoctorOnboardingPage() {
       />
 
       <div className="flex-1 flex flex-col p-3 sm:p-4 md:p-5 space-y-4 w-full min-w-0">
-        <AdminAlert error={error} onRetry={() => window.location.reload()} />
+        <AdminAlert error={error} onRetry={loadOnboarding} />
 
         {success && (
           <div className="p-3.5 rounded border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 text-xs flex items-center justify-between shadow-sm">

@@ -36,8 +36,8 @@ export default function DoctorPatientsPage() {
       const data = await identityApi.getDoctorCases({
         search: search.trim() || undefined,
         status: statusFilter || undefined,
-        page,
-        size: 50,
+        page: 0,
+        size: 100,
       });
       setCases(data);
     } catch (err: unknown) {
@@ -46,7 +46,7 @@ export default function DoctorPatientsPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, statusFilter, page]);
+  }, [search, statusFilter]);
 
   useEffect(() => {
     loadCases();

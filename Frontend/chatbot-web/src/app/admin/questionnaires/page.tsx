@@ -144,6 +144,10 @@ export default function AdminQuestionnairesPage() {
   const [parentPreviewLang, setParentPreviewLang] = useState<"en" | "hi" | "hi-Latn">("en");
   const [showAddQuestionModal, setShowAddQuestionModal] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
+  const [pendingQuestionAction, setPendingQuestionAction] = useState<{
+    type: "ARCHIVE" | "DELETE";
+    question: AdminQuestionRow;
+  } | null>(null);
 
   // Add Question State
   const [newCategory, setNewCategory] = useState<"ASD" | "ADHD" | "COMBINED">("ASD");
@@ -311,7 +315,7 @@ export default function AdminQuestionnairesPage() {
   async function handleAddQuestion(e: React.FormEvent) {
     e.preventDefault();
     if (!newEnglishText.trim()) {
-      alert("English question text is required.");
+      setError("English question text is required.");
       return;
     }
 
@@ -346,7 +350,7 @@ export default function AdminQuestionnairesPage() {
       setSuccessMsg("Draft question added to Question Bank repository.");
       loadData();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to create question.");
+      setError(err instanceof Error ? err.message : "Failed to create question.");
     } finally {
       setAddingQuestion(false);
     }
@@ -390,7 +394,7 @@ export default function AdminQuestionnairesPage() {
       setSuccessMsg(`Question ${editQuestion.canonicalQuestionId} updated successfully.`);
       loadData();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to update question.");
+      setError(err instanceof Error ? err.message : "Failed to update question.");
     } finally {
       setSavingEdit(false);
     }
@@ -398,38 +402,49 @@ export default function AdminQuestionnairesPage() {
 
   // Archive / Restore Item
   async function handleToggleArchive(q: AdminQuestionRow) {
+    if (q.status !== "ARCHIVED") {
+      setPendingQuestionAction({ type: "ARCHIVE", question: q });
+      return;
+    }
     try {
-      if (q.status === "ARCHIVED") {
-        await questionnaireApi.adminRestoreQuestionBankItem(q.id);
-        setSuccessMsg(`Question ${q.canonicalQuestionId} restored.`);
-      } else {
-        if (!confirm(`Archive question ${q.canonicalQuestionId}? It will be hidden from active screening.`)) {
-          return;
-        }
-        await questionnaireApi.adminArchiveQuestionBankItem(q.id);
-        setSuccessMsg(`Question ${q.canonicalQuestionId} archived.`);
-      }
+      await questionnaireApi.adminRestoreQuestionBankItem(q.id);
+      setSuccessMsg(`Question ${q.canonicalQuestionId} restored.`);
       loadData();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to update question status.");
+      setError(err instanceof Error ? err.message : "Failed to update question status.");
     }
   }
 
   // Delete Draft Item
-  async function handleDeleteQuestion(q: AdminQuestionRow) {
+  function handleDeleteQuestion(q: AdminQuestionRow) {
     if (q.status === "PUBLISHED") {
-      alert("Published questions are immutable and protected by institutional audit triggers. Archive it instead.");
+      setError("Published questions are immutable and protected by institutional audit triggers. Archive it instead.");
       return;
     }
-    if (!confirm(`Permanently delete draft question ${q.canonicalQuestionId}? This action cannot be undone.`)) {
-      return;
-    }
+    setPendingQuestionAction({ type: "DELETE", question: q });
+  }
+
+  async function executePendingQuestionAction() {
+    if (!pendingQuestionAction) return;
+    const { type, question } = pendingQuestionAction;
+    setPendingQuestionAction(null);
     try {
-      await questionnaireApi.adminDeleteQuestionBankItem(q.id);
-      setSuccessMsg(`Draft question ${q.canonicalQuestionId} deleted.`);
+      if (type === "ARCHIVE") {
+        await questionnaireApi.adminArchiveQuestionBankItem(question.id);
+        setSuccessMsg(`Question ${question.canonicalQuestionId} archived.`);
+      } else {
+        await questionnaireApi.adminDeleteQuestionBankItem(question.id);
+        setSuccessMsg(`Draft question ${question.canonicalQuestionId} deleted.`);
+      }
       loadData();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to delete question.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : type === "ARCHIVE"
+          ? "Failed to update question status."
+          : "Failed to delete question.",
+      );
     }
   }
 
@@ -444,13 +459,13 @@ export default function AdminQuestionnairesPage() {
       });
 
       if (!items || items.length === 0) {
-        alert("No questions matched the export criteria.");
+        setError("No questions matched the export criteria.");
         return;
       }
 
       const printWindow = window.open("", "_blank");
       if (!printWindow) {
-        alert("Pop-up blocked. Please allow pop-ups for PDF generation.");
+        setError("Pop-up blocked. Please allow pop-ups for PDF generation.");
         return;
       }
 
@@ -549,7 +564,7 @@ export default function AdminQuestionnairesPage() {
       printWindow.document.close();
       setShowExportModal(false);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to export PDF.");
+      setError(err instanceof Error ? err.message : "Failed to export PDF.");
     } finally {
       setExporting(false);
     }
@@ -1627,12 +1642,26 @@ export default function AdminQuestionnairesPage() {
                   : parentPreviewQuestion.englishText}
               </h3>
 
-              {/* SIMULATED AUDIO BUTTON */}
+              {/* LIVE AUDIO PREVIEW BUTTON */}
               <div>
                 <button
                   type="button"
                   className="h-8 px-3 rounded text-xs font-bold uppercase border border-[var(--admin-border)] inline-flex items-center gap-1.5 text-[var(--admin-text-secondary)] hover:text-[var(--admin-text-primary)]"
-                  onClick={() => alert("Simulated voice playback in " + parentPreviewLang)}
+                  onClick={() => {
+                    const text =
+                      parentPreviewLang === "hi"
+                        ? parentPreviewQuestion.hindiText || parentPreviewQuestion.englishText
+                        : parentPreviewLang === "hi-Latn"
+                        ? parentPreviewQuestion.hinglishText || parentPreviewQuestion.englishText
+                        : parentPreviewQuestion.englishText;
+                    if (typeof window !== "undefined" && "speechSynthesis" in window && text) {
+                      window.speechSynthesis.cancel();
+                      const utter = new SpeechSynthesisUtterance(text);
+                      utter.lang = parentPreviewLang === "hi" ? "hi-IN" : "en-IN";
+                      utter.rate = 0.95;
+                      window.speechSynthesis.speak(utter);
+                    }
+                  }}
                 >
                   🔊 Listen to question
                 </button>
@@ -2235,6 +2264,45 @@ export default function AdminQuestionnairesPage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {pendingQuestionAction && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+        >
+          <div className="admin-card w-full max-w-md space-y-4 p-5 border border-[var(--admin-border-strong)]">
+            <div className="space-y-1">
+              <h3 className="text-sm font-bold uppercase tracking-wider text-[var(--admin-text-primary)]">
+                {pendingQuestionAction.type === "ARCHIVE"
+                  ? `Archive Question ${pendingQuestionAction.question.canonicalQuestionId}?`
+                  : `Delete Draft ${pendingQuestionAction.question.canonicalQuestionId}?`}
+              </h3>
+              <p className="text-xs text-[var(--admin-text-secondary)]">
+                {pendingQuestionAction.type === "ARCHIVE"
+                  ? "This question will be hidden from active screening until restored."
+                  : "This permanently removes the draft question and cannot be undone."}
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--admin-border)]">
+              <button
+                type="button"
+                onClick={() => setPendingQuestionAction(null)}
+                className="admin-btn-secondary h-9 px-4 text-xs font-semibold"
+              >
+                CANCEL
+              </button>
+              <button
+                type="button"
+                onClick={executePendingQuestionAction}
+                className="admin-btn-primary h-9 px-4 text-xs font-bold"
+              >
+                {pendingQuestionAction.type === "ARCHIVE" ? "CONFIRM ARCHIVE" : "CONFIRM DELETE"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
       </div>

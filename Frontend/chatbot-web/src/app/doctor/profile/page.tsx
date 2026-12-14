@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { AdminAlert } from "@/components/admin/AdminAlert";
@@ -28,7 +28,9 @@ export default function DoctorProfilePage() {
   const [specialty, setSpecialty] = useState("");
   const [hospitalAffiliation, setHospitalAffiliation] = useState("");
 
-  useEffect(() => {
+  const loadProfile = useCallback(() => {
+    setLoading(true);
+    setError(null);
     identityApi
       .getDoctorProfile()
       .then((data) => {
@@ -47,6 +49,10 @@ export default function DoctorProfilePage() {
       .catch((err) => setError(err.message || "Failed to load doctor profile"))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    loadProfile();
+  }, [loadProfile]);
 
   async function handleSave(event: React.FormEvent) {
     event.preventDefault();
@@ -110,7 +116,7 @@ export default function DoctorProfilePage() {
       />
 
       <div className="flex-1 flex flex-col p-3 sm:p-4 md:p-5 space-y-4 w-full min-w-0">
-        <AdminAlert error={error} onRetry={() => window.location.reload()} />
+        <AdminAlert error={error} onRetry={loadProfile} />
 
         {success && (
           <div className="p-3.5 rounded border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 text-xs flex items-center justify-between shadow-sm">

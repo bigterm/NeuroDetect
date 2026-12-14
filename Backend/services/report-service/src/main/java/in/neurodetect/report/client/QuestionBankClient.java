@@ -23,7 +23,7 @@ public class QuestionBankClient {
 
 	public QuestionBankClient(
 			@Value("${neurodetect.services.question-bank-url:http://127.0.0.1:8081}") String baseUrl,
-			@Value("${neurodetect.internal.api-key:case-service-internal-secret-2026}") String serviceKey) {
+			@Value("${neurodetect.services.question-bank-service-key:${QUESTION_BANK_SERVICE_KEY:question-bank-internal-secret-2026}}") String serviceKey) {
 		this.serviceKey = serviceKey;
 		HttpClient httpClient = HttpClient.newBuilder()
 				.connectTimeout(Duration.ofSeconds(3))

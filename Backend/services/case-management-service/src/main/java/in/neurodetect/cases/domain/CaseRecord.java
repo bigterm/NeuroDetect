@@ -48,6 +48,24 @@ public class CaseRecord {
 	@Column(nullable = false)
 	private Long version;
 
+	@Column(name = "ai_predicted_category", length = 40)
+	private String aiPredictedCategory;
+
+	@Column(name = "ai_confidence")
+	private Double aiConfidence;
+
+	@Column(name = "asd_rating")
+	private Double asdRating;
+
+	@Column(name = "adhd_rating")
+	private Double adhdRating;
+
+	@Column(name = "asd_adhd_rating")
+	private Double asdAdhdRating;
+
+	@Column(name = "normal_rating")
+	private Double normalRating;
+
 	protected CaseRecord() {}
 
 	public CaseRecord(
@@ -82,6 +100,27 @@ public class CaseRecord {
 	public Instant getCreatedAt() { return createdAt; }
 	public Instant getUpdatedAt() { return updatedAt; }
 	public Long getVersion() { return version != null ? version : 0L; }
+	public String getAiPredictedCategory() { return aiPredictedCategory; }
+	public Double getAiConfidence() { return aiConfidence; }
+	public Double getAsdRating() { return asdRating; }
+	public Double getAdhdRating() { return adhdRating; }
+	public Double getAsdAdhdRating() { return asdAdhdRating; }
+	public Double getNormalRating() { return normalRating; }
+
+	public void setAiSummary(
+			String aiPredictedCategory,
+			Double aiConfidence,
+			Double asdRating,
+			Double adhdRating,
+			Double asdAdhdRating,
+			Double normalRating) {
+		this.aiPredictedCategory = aiPredictedCategory;
+		this.aiConfidence = aiConfidence;
+		this.asdRating = asdRating;
+		this.adhdRating = adhdRating;
+		this.asdAdhdRating = asdAdhdRating;
+		this.normalRating = normalRating;
+	}
 
 	public void updateStatus(CaseStatus newStatus, Instant when) {
 		this.status = Objects.requireNonNull(newStatus, "newStatus");

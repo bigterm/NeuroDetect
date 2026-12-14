@@ -50,7 +50,27 @@ public class ClinicalReviewServiceClient {
 			String approvedBy,
 			Instant releasedAt,
 			String releasedBy,
-			String currentNoteText) {}
+			String currentNoteText,
+			String doctorVerdict,
+			String doctorVerifiedCategory) {
+		public ClinicalReviewView(
+				UUID id,
+				UUID caseId,
+				UUID assessmentId,
+				String doctorReference,
+				String reviewStatus,
+				Long version,
+				Instant createdAt,
+				Instant updatedAt,
+				Instant approvedAt,
+				String approvedBy,
+				Instant releasedAt,
+				String releasedBy,
+				String currentNoteText) {
+			this(id, caseId, assessmentId, doctorReference, reviewStatus, version, createdAt, updatedAt,
+					approvedAt, approvedBy, releasedAt, releasedBy, currentNoteText, null, null);
+		}
+	}
 
 	public ClinicalReviewView getReviewByCase(UUID caseId) {
 		try {

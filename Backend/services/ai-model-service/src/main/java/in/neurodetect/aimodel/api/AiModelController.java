@@ -14,6 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -57,6 +58,22 @@ public class AiModelController {
 		String actor = auth != null ? auth.getName() : "ADMIN";
 		return ResponseEntity.status(HttpStatus.CREATED)
 				.body(aiModelService.exportDoctorOverridesToDataset(format, actor));
+	}
+
+	@PostMapping("/datasets/import-inference/{inferenceId}")
+	public ResponseEntity<DatasetView> importInference(
+			@PathVariable UUID inferenceId,
+			Authentication auth) {
+		String actor = auth != null ? auth.getName() : "ADMIN";
+		return ResponseEntity.status(HttpStatus.CREATED)
+				.body(aiModelService.importInferenceToDataset(inferenceId, actor));
+	}
+
+	@DeleteMapping("/datasets/{datasetId}")
+	public ResponseEntity<Void> deleteDataset(@PathVariable UUID datasetId, Authentication auth) {
+		String actor = auth != null ? auth.getName() : "ADMIN";
+		aiModelService.deleteDataset(datasetId, actor);
+		return ResponseEntity.noContent().build();
 	}
 
 	@PostMapping("/training-jobs")

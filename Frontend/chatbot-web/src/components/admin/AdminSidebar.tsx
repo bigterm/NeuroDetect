@@ -65,7 +65,6 @@ const NAV_GROUPS: NavGroup[] = [
     label: "AI & RESEARCH",
     items: [
       { href: "/admin/ai-models", label: "AI MODELS", icon: CpuIcon },
-      { href: "/admin/data-collection", label: "DATA COLLECTION", icon: DatabaseIcon },
       { href: "/admin/analytics", label: "ANALYTICS", icon: AnalyticsIcon },
     ],
   },

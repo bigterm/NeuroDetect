@@ -31,16 +31,39 @@ public final class IdentityModels {
 			@Size(max = 40) String phoneNumber,
 			@NotBlank @Pattern(regexp = "en|hi|hi-Latn") String preferredLanguage) {}
 
-	public record Child(UUID id, String displayName, LocalDate birthDate, String relationshipType) {}
+	public record Child(UUID id, String displayName, LocalDate birthDate, String relationshipType,
+			String state, String district) {
+		public Child(UUID id, String displayName, LocalDate birthDate, String relationshipType) {
+			this(id, displayName, birthDate, relationshipType, null, null);
+		}
+	}
 
 	public record CreateChild(@NotBlank @Size(max = 160) String displayName, @Past LocalDate birthDate,
-			@NotBlank @Size(max = 40) String relationshipType) {}
+			@NotBlank @Size(max = 40) String relationshipType,
+			@Size(max = 80) String state,
+			@Size(max = 120) String district) {
+		public CreateChild(String displayName, LocalDate birthDate, String relationshipType) {
+			this(displayName, birthDate, relationshipType, null, null);
+		}
+	}
 
 	public record UpdateChild(@NotBlank @Size(max = 160) String displayName, @Past LocalDate birthDate,
-			@NotBlank @Size(max = 40) String relationshipType) {}
+			@NotBlank @Size(max = 40) String relationshipType,
+			@Size(max = 80) String state,
+			@Size(max = 120) String district) {
+		public UpdateChild(String displayName, LocalDate birthDate, String relationshipType) {
+			this(displayName, birthDate, relationshipType, null, null);
+		}
+	}
 
 	public record ChildDetail(UUID id, String displayName, LocalDate birthDate, String relationshipType,
-			boolean hasActiveConsent, Instant consentGrantedAt, int assessmentCount) {}
+			String state, String district,
+			boolean hasActiveConsent, Instant consentGrantedAt, int assessmentCount) {
+		public ChildDetail(UUID id, String displayName, LocalDate birthDate, String relationshipType,
+				boolean hasActiveConsent, Instant consentGrantedAt, int assessmentCount) {
+			this(id, displayName, birthDate, relationshipType, null, null, hasActiveConsent, consentGrantedAt, assessmentCount);
+		}
+	}
 
 	public record ChildAccess(UUID childId, boolean allowed, String permission, String reason) {}
 

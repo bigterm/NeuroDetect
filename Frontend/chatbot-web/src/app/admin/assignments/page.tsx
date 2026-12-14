@@ -18,6 +18,7 @@ import {
   type AdminEligibleDoctor,
   type PagedResult,
 } from "@/lib/api/identity-client";
+import { caseApi, type CaseSummary } from "@/lib/api/case-client";
 import { formatDate } from "@/lib/utils/date";
 
 const STATUS_OPTIONS = [
@@ -49,6 +50,7 @@ export default function AdminAssignmentsPage() {
   });
   const [eligibleCases, setEligibleCases] = useState<AdminEligibleCase[]>([]);
   const [eligibleDoctors, setEligibleDoctors] = useState<AdminEligibleDoctor[]>([]);
+  const [registryCases, setRegistryCases] = useState<CaseSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,6 +72,16 @@ export default function AdminAssignmentsPage() {
   const [revokeReason, setRevokeReason] = useState("");
   const [submittingRevoke, setSubmittingRevoke] = useState(false);
   const [revokeError, setRevokeError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const doctorIdParam = params.get("doctorId");
+    if (doctorIdParam) {
+      setSelectedDoctorId(doctorIdParam);
+      setShowCreateModal(true);
+    }
+  }, []);
 
   const loadAssignments = (targetPage = page) => {
     setLoading(true);
@@ -94,8 +106,28 @@ export default function AdminAssignmentsPage() {
     Promise.all([
       identityApi.getAdminEligibleCases().catch(() => []),
       identityApi.getAdminEligibleDoctors().catch(() => []),
-    ]).then(([cases, doctors]) => {
-      setEligibleCases(cases);
+      typeof caseApi.getAdminCases === "function"
+        ? caseApi.getAdminCases({ size: 100 }).catch(() => null)
+        : Promise.resolve(null),
+    ]).then(([cases, doctors, casePage]) => {
+      const regCases = casePage?.items ?? [];
+      setRegistryCases(regCases);
+      const seenChildIds = new Set(cases.map((c) => c.childId));
+      const merged = [...cases];
+      for (const rc of regCases) {
+        if (rc.childReference && !seenChildIds.has(rc.childReference)) {
+          seenChildIds.add(rc.childReference);
+          merged.push({
+            childId: rc.childReference,
+            childDisplayName: rc.childDisplayName || `Child ${rc.caseReference}`,
+            childAge: "—",
+            assessmentStatus: rc.status,
+            assessmentStartedAt: rc.createdAt,
+            consentActive: true,
+          });
+        }
+      }
+      setEligibleCases(merged);
       setEligibleDoctors(doctors);
     });
   };
@@ -135,6 +167,29 @@ export default function AdminAssignmentsPage() {
         permission,
         expiresAt,
       });
+
+      // Sync matching SUBMITTED/AWAITING_ASSIGNMENT case records in case-management-service -> ASSIGNED
+      const matchingCases = registryCases.filter(
+        (rc) =>
+          rc.childReference === selectedChildId &&
+          (rc.status === "SUBMITTED" || rc.status === "AWAITING_ASSIGNMENT"),
+      );
+      if (matchingCases.length > 0 && typeof caseApi.updateCaseStatus === "function") {
+        await Promise.all(
+          matchingCases.map(async (rc) => {
+            try {
+              const detail = await caseApi.getCaseDetail(rc.id);
+              await caseApi.updateCaseStatus(rc.id, {
+                targetStatus: "ASSIGNED",
+                reason: "Clinician assigned via Admin Assignments",
+                expectedVersion: detail.version,
+              });
+            } catch {
+              // Non-blocking status sync
+            }
+          }),
+        );
+      }
 
       setShowCreateModal(false);
       setSelectedChildId("");

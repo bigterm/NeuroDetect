@@ -37,7 +37,6 @@ vi.mock("@/lib/api/screening-client", () => ({
 describe("DoctorReviewConsolePage AI Verdict & Override Controls", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.spyOn(window, "confirm").mockReturnValue(true);
   });
 
   afterEach(() => {
@@ -119,6 +118,7 @@ describe("DoctorReviewConsolePage AI Verdict & Override Controls", () => {
     });
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: /CONFIRM OVERRIDE & SIGN/i }));
+    fireEvent.click(screen.getByRole("button", { name: /CONFIRM APPROVAL/i }));
 
     await waitFor(() => {
       expect(reviewApi.approveReview).toHaveBeenCalledWith("rev-1", {

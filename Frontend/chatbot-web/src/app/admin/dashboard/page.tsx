@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { AdminAlert } from "@/components/admin/AdminAlert";
 import { formatDateTime } from "@/lib/utils/date";
 import { identityApi, type AdminDashboardStats } from "@/lib/api/identity-client";
+import { aiModelApi, type AiModelOverview } from "@/lib/api/ai-model-client";
 import {
   UsersIcon,
   DoctorIcon,
@@ -13,20 +14,35 @@ import {
   ReviewIcon,
   AssignmentIcon,
   QuestionBankIcon,
+  CpuIcon,
 } from "@/components/admin/admin-icons";
 
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState<AdminDashboardStats | null>(null);
+  const [aiOverview, setAiOverview] = useState<AiModelOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    identityApi
-      .getAdminDashboardStats()
-      .then(setStats)
+  const loadDashboard = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    Promise.all([
+      identityApi.getAdminDashboardStats(),
+      typeof aiModelApi.getOverview === "function"
+        ? aiModelApi.getOverview().catch(() => null)
+        : Promise.resolve(null),
+    ])
+      .then(([dashStats, ai]) => {
+        setStats(dashStats);
+        if (ai) setAiOverview(ai);
+      })
       .catch((err) => setError(err.message || "Failed to load admin dashboard statistics"))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
 
   const totalAssessments = stats
     ? Object.values(stats.assessmentsByStatus).reduce((a, b) => a + b, 0)
@@ -51,8 +67,16 @@ export default function AdminDashboardPage() {
               <span>+ REVIEW DOCTORS</span>
             </Link>
             <Link
+              href="/admin/ai-models"
+              className="admin-btn-secondary admin-btn-lg min-w-[165px] justify-center shadow-sm"
+              aria-label="AI Models Studio"
+            >
+              <CpuIcon className="w-4 h-4 text-inherit" />
+              <span>AI MODELS ({aiOverview?.liveModel?.modelTag ?? "qwen3:4b"})</span>
+            </Link>
+            <Link
               href="/admin/assignments"
-              className="admin-btn-secondary admin-btn-lg min-w-[180px] justify-center shadow-sm"
+              className="admin-btn-secondary admin-btn-lg min-w-[160px] justify-center shadow-sm"
               aria-label="Case Assignments"
             >
               <AssignmentIcon className="w-4 h-4 text-inherit" />
@@ -63,7 +87,7 @@ export default function AdminDashboardPage() {
       />
 
       <div className="flex-1 flex flex-col min-h-0 p-2 sm:p-2.5 lg:p-3 space-y-2 sm:space-y-2.5 w-full lg:overflow-hidden">
-        <AdminAlert error={error} onRetry={() => window.location.reload()} />
+        <AdminAlert error={error} onRetry={loadDashboard} />
 
         {loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2 sm:gap-2.5 w-full flex-shrink-0">

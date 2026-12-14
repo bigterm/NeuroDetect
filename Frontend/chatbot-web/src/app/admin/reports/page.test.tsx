@@ -75,6 +75,7 @@ describe("AdminReportsPage UI Refinement", () => {
 
     expect(screen.getByText("REP-2026-0001")).toBeInTheDocument();
     expect(screen.getByText("CASE-2026-0001")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Download PDF/i })).toHaveAttribute("href", "/mock-download-url");
+    expect(screen.getByText(/DPDP PROTECTED/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /View Case/i })).toHaveAttribute("href", "/admin/cases/case-1");
   });
 });

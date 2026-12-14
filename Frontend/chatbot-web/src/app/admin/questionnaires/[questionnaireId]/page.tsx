@@ -50,6 +50,7 @@ export default function QuestionnaireVersionEditorPage({
   const [newVersionNotes, setNewVersionNotes] = useState("");
   const [copyPrevious, setCopyPrevious] = useState(true);
   const [creatingVersion, setCreatingVersion] = useState(false);
+  const [pendingVersionAction, setPendingVersionAction] = useState<"PUBLISH" | "ARCHIVE" | null>(null);
 
   function loadDetail() {
     setLoading(true);
@@ -110,7 +111,7 @@ export default function QuestionnaireVersionEditorPage({
       }
       setActionMsg("New version draft created successfully.");
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to create new version");
+      setError(err instanceof Error ? err.message : "Failed to create new version");
     } finally {
       setCreatingVersion(false);
     }
@@ -147,37 +148,39 @@ export default function QuestionnaireVersionEditorPage({
     }
   }
 
-  async function handlePublishVersion() {
+  function handlePublishVersion() {
     if (!selectedVersionId) return;
-    if (
-      !confirm(
-        "Are you sure you want to publish this version? Once published, questions and scoring rules become immutable."
-      )
-    ) {
-      return;
-    }
-
-    setActionMsg(null);
-    try {
-      const updated = await questionnaireApi.adminPublishVersion(questionnaireId, selectedVersionId);
-      setDetail(updated);
-      setActionMsg("Questionnaire version published and active for screening.");
-    } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to publish version");
-    }
+    setPendingVersionAction("PUBLISH");
   }
 
-  async function handleArchiveVersion() {
+  function handleArchiveVersion() {
     if (!selectedVersionId) return;
-    if (!confirm("Are you sure you want to archive this published version?")) return;
+    setPendingVersionAction("ARCHIVE");
+  }
 
+  async function executePendingVersionAction() {
+    if (!selectedVersionId || !pendingVersionAction) return;
+    const action = pendingVersionAction;
+    setPendingVersionAction(null);
     setActionMsg(null);
     try {
-      const updated = await questionnaireApi.adminArchiveVersion(questionnaireId, selectedVersionId);
-      setDetail(updated);
-      setActionMsg("Version archived.");
+      if (action === "PUBLISH") {
+        const updated = await questionnaireApi.adminPublishVersion(questionnaireId, selectedVersionId);
+        setDetail(updated);
+        setActionMsg("Questionnaire version published and active for screening.");
+      } else {
+        const updated = await questionnaireApi.adminArchiveVersion(questionnaireId, selectedVersionId);
+        setDetail(updated);
+        setActionMsg("Version archived.");
+      }
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to archive version");
+      setError(
+        err instanceof Error
+          ? err.message
+          : action === "PUBLISH"
+          ? "Failed to publish version"
+          : "Failed to archive version",
+      );
     }
   }
 
@@ -734,6 +737,45 @@ export default function QuestionnaireVersionEditorPage({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {pendingVersionAction && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+        >
+          <div className="admin-card w-full max-w-md space-y-4 p-5 border border-[var(--admin-border-strong)]">
+            <div className="space-y-1">
+              <h3 className="text-sm font-bold uppercase tracking-wider text-[var(--admin-text-primary)]">
+                {pendingVersionAction === "PUBLISH"
+                  ? "Publish Questionnaire Version?"
+                  : "Archive Published Version?"}
+              </h3>
+              <p className="text-xs text-[var(--admin-text-secondary)]">
+                {pendingVersionAction === "PUBLISH"
+                  ? "Once published, questions and scoring rules become immutable and active for screening."
+                  : "Archiving removes this version from active screening while preserving audit history."}
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--admin-border)]">
+              <button
+                type="button"
+                onClick={() => setPendingVersionAction(null)}
+                className="admin-btn-secondary h-9 px-4 text-xs font-semibold"
+              >
+                CANCEL
+              </button>
+              <button
+                type="button"
+                onClick={executePendingVersionAction}
+                className="admin-btn-primary h-9 px-4 text-xs font-bold"
+              >
+                {pendingVersionAction === "PUBLISH" ? "CONFIRM PUBLISH" : "CONFIRM ARCHIVE"}
+              </button>
+            </div>
           </div>
         </div>
       )}

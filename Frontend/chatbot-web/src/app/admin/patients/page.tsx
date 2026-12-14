@@ -14,6 +14,7 @@ import {
   AlertCircleIcon,
 } from "@/components/admin/admin-icons";
 import { caseApi, type CaseSummary, type PagedResult } from "@/lib/api/case-client";
+import { screeningApi, type AdaptiveBeliefState } from "@/lib/api/screening-client";
 import { formatDate } from "@/lib/utils/date";
 
 const STATUS_OPTIONS = [
@@ -28,6 +29,7 @@ const STATUS_OPTIONS = [
 
 export default function AdminPatientsPage() {
   const [data, setData] = useState<PagedResult<CaseSummary> | null>(null);
+  const [aiSignals, setAiSignals] = useState<Record<string, AdaptiveBeliefState>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isAuthError, setIsAuthError] = useState(false);
@@ -52,6 +54,24 @@ export default function AdminPatientsPage() {
         })
         .then((res) => {
           setData(res);
+          // Only fetch adaptive state for legacy cases that don't have persisted AI ratings on the case row yet
+          const missingAi = (res?.items ?? []).filter((c) => !c.aiPredictedCategory);
+          if (missingAi.length > 0) {
+            void Promise.all(
+              missingAi.map((c) =>
+                screeningApi
+                  .getAdaptiveState(c.assessmentId)
+                  .then((state) => [c.assessmentId, state] as const)
+                  .catch(() => null),
+              ),
+            ).then((entries) => {
+              const map: Record<string, AdaptiveBeliefState> = {};
+              for (const entry of entries) {
+                if (entry) map[entry[0]] = entry[1];
+              }
+              setAiSignals(map);
+            });
+          }
         })
         .catch((err: unknown) => {
           const is401 =
@@ -230,6 +250,9 @@ export default function AdminPatientsPage() {
                     <th className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-[var(--admin-text-muted)] bg-[var(--admin-surface-subtle)] border-b border-[var(--admin-border)] text-left w-[12%] min-w-[120px]">
                       LATEST STATUS
                     </th>
+                    <th className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-[var(--admin-text-muted)] bg-[var(--admin-surface-subtle)] border-b border-[var(--admin-border)] text-left w-[16%] min-w-[155px]">
+                      AI PREDICTION (0–10)
+                    </th>
                     <th className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-[var(--admin-text-muted)] bg-[var(--admin-surface-subtle)] border-b border-[var(--admin-border)] text-left w-[10%] min-w-[100px]">
                       REGISTERED DATE
                     </th>
@@ -356,6 +379,9 @@ export default function AdminPatientsPage() {
                     <th className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-[var(--admin-text-muted)] bg-[var(--admin-surface-subtle)] border-b border-[var(--admin-border)] text-left w-[12%] min-w-[120px]">
                       LATEST STATUS
                     </th>
+                    <th className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-[var(--admin-text-muted)] bg-[var(--admin-surface-subtle)] border-b border-[var(--admin-border)] text-left w-[16%] min-w-[155px]">
+                      AI PREDICTION (0–10)
+                    </th>
                     <th className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-[var(--admin-text-muted)] bg-[var(--admin-surface-subtle)] border-b border-[var(--admin-border)] text-left w-[10%] min-w-[100px]">
                       REGISTERED DATE
                     </th>
@@ -414,6 +440,41 @@ export default function AdminPatientsPage() {
                           <span className="admin-badge-dot" />
                           {c.status.replace(/_/g, " ")}
                         </span>
+                      </td>
+                      <td className="px-4 py-3.5 align-middle font-mono text-xs">
+                        {(() => {
+                          const cat =
+                            c.aiPredictedCategory ||
+                            aiSignals[c.assessmentId]?.aiPredictedCategory ||
+                            aiSignals[c.assessmentId]?.leadingCategory;
+                          const asd =
+                            c.asdRating ??
+                            aiSignals[c.assessmentId]?.asdRating ??
+                            (aiSignals[c.assessmentId]
+                              ? Math.round((aiSignals[c.assessmentId].asdProbability ?? 0) * 100) / 10
+                              : null);
+                          const adhd =
+                            c.adhdRating ??
+                            aiSignals[c.assessmentId]?.adhdRating ??
+                            (aiSignals[c.assessmentId]
+                              ? Math.round((aiSignals[c.assessmentId].adhdProbability ?? 0) * 100) / 10
+                              : null);
+                          if (!cat) {
+                            return <span className="text-[var(--admin-text-muted)]">—</span>;
+                          }
+                          return (
+                            <div className="space-y-0.5">
+                              <span className="font-bold text-[var(--admin-text-primary)] uppercase">
+                                {cat.replace("_", " + ")}
+                              </span>
+                              {asd !== null && adhd !== null && (
+                                <div className="text-[10px] text-[var(--admin-text-muted)] tabular-nums">
+                                  ASD {asd.toFixed(1)} · ADHD {adhd.toFixed(1)}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="px-4 py-3.5 align-middle text-xs text-[var(--admin-text-muted)] font-mono tabular-nums">
                         {formatDate(c.createdAt)}

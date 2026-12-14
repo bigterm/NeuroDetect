@@ -66,6 +66,27 @@ export interface TrainingJobView {
   completedAt: string | null;
 }
 
+export interface InferenceLogView {
+  id: string;
+  assessmentId: string;
+  childAgeMonths: number | null;
+  language: string;
+  servedByModelTag: string;
+  usedOllama: boolean;
+  latencyMs: number;
+  predictedCategory: string;
+  confidence: number;
+  asdRating: number;
+  adhdRating: number;
+  asdAdhdRating: number;
+  normalRating: number;
+  promptInput: string;
+  qwenThinking: string | null;
+  qwenRawOutput: string | null;
+  rationale: string | null;
+  createdAt: string;
+}
+
 export interface AiModelOverview {
   liveModel: ModelVersionView | null;
   shadowModel: ModelVersionView | null;
@@ -80,6 +101,7 @@ export interface AiModelOverview {
   datasets: DatasetView[];
   jobs: TrainingJobView[];
   recentFeedback: DoctorFeedbackView[];
+  recentInferences?: InferenceLogView[];
 }
 
 async function handleJson<T>(res: Response): Promise<T> {
@@ -116,6 +138,31 @@ export const aiModelApi = {
       credentials: "same-origin",
     });
     return handleJson<DatasetView>(res);
+  },
+
+  async importInferenceToDataset(inferenceId: string): Promise<DatasetView> {
+    const res = await fetch(`/api/ai-models/datasets/import-inference/${encodeURIComponent(inferenceId)}`, {
+      method: "POST",
+      credentials: "same-origin",
+    });
+    return handleJson<DatasetView>(res);
+  },
+
+  async deleteDataset(datasetId: string): Promise<void> {
+    const res = await fetch(`/api/ai-models/datasets/${encodeURIComponent(datasetId)}`, {
+      method: "DELETE",
+      credentials: "same-origin",
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      let msg = `Failed to delete dataset (${res.status})`;
+      try {
+        msg = JSON.parse(text)?.message || msg;
+      } catch {
+        // keep default
+      }
+      throw new Error(msg);
+    }
   },
 
   async startTraining(payload: {

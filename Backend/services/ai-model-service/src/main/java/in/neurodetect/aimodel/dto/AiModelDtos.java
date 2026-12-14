@@ -75,6 +75,26 @@ public final class AiModelDtos {
 			Instant startedAt,
 			Instant completedAt) {}
 
+	public record InferenceLogView(
+			UUID id,
+			UUID assessmentId,
+			Integer childAgeMonths,
+			String language,
+			String servedByModelTag,
+			boolean usedOllama,
+			long latencyMs,
+			String predictedCategory,
+			double confidence,
+			double asdRating,
+			double adhdRating,
+			double asdAdhdRating,
+			double normalRating,
+			String promptInput,
+			String qwenThinking,
+			String qwenRawOutput,
+			String rationale,
+			Instant createdAt) {}
+
 	public record AiModelOverviewResponse(
 			ModelVersionView liveModel,
 			ModelVersionView shadowModel,
@@ -88,7 +108,27 @@ public final class AiModelDtos {
 			List<ModelVersionView> versions,
 			List<DatasetView> datasets,
 			List<TrainingJobView> jobs,
-			List<DoctorFeedbackView> recentFeedback) {}
+			List<DoctorFeedbackView> recentFeedback,
+			List<InferenceLogView> recentInferences) {
+		public AiModelOverviewResponse(
+				ModelVersionView liveModel,
+				ModelVersionView shadowModel,
+				long totalDatasets,
+				long totalTrainingRecords,
+				long totalDoctorFeedbackCases,
+				long doctorOverrideCount,
+				double doctorAgreementRate,
+				long pendingConsentVerifiedCases,
+				long activeTrainingJobs,
+				List<ModelVersionView> versions,
+				List<DatasetView> datasets,
+				List<TrainingJobView> jobs,
+				List<DoctorFeedbackView> recentFeedback) {
+			this(liveModel, shadowModel, totalDatasets, totalTrainingRecords, totalDoctorFeedbackCases,
+					doctorOverrideCount, doctorAgreementRate, pendingConsentVerifiedCases, activeTrainingJobs,
+					versions, datasets, jobs, recentFeedback, List.of());
+		}
+	}
 
 	public record StartTrainingJobRequest(
 			@NotBlank String candidateModelTag,

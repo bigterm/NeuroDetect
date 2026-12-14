@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, use } from "react";
+import { useEffect, useState, useCallback, use } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AdminHeader } from "@/components/admin/AdminHeader";
@@ -34,7 +34,7 @@ export default function DoctorCaseDetailPage({
   const [generatingReport, setGeneratingReport] = useState(false);
   const [startingReview, setStartingReview] = useState(false);
 
-  useEffect(() => {
+  const loadCaseData = useCallback(() => {
     if (!targetId) return;
     setLoading(true);
     setError(null);
@@ -65,6 +65,10 @@ export default function DoctorCaseDetailPage({
       .finally(() => setLoading(false));
   }, [targetId]);
 
+  useEffect(() => {
+    loadCaseData();
+  }, [loadCaseData]);
+
   async function handleStartOrOpenReview() {
     if (!caseDetail?.clinicalCaseId) {
       setError("A completed screening case is required before a clinical review can be started.");
@@ -79,7 +83,7 @@ export default function DoctorCaseDetailPage({
       const created = await reviewApi.startReview(caseDetail.clinicalCaseId);
       router.push(`/doctor/reviews/${created.id}`);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to start clinical review.");
+      setError(err instanceof Error ? err.message : "Failed to start clinical review.");
       setStartingReview(false);
     }
   }
@@ -101,7 +105,7 @@ export default function DoctorCaseDetailPage({
         window.open(reportApi.getDownloadUrl(rpt.id), "_blank");
       }
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to generate or download report summary");
+      setError(err instanceof Error ? err.message : "Failed to generate or download report summary");
     } finally {
       setGeneratingReport(false);
     }
@@ -125,6 +129,14 @@ export default function DoctorCaseDetailPage({
             >
               <span>← PATIENT DIRECTORY</span>
             </Link>
+            {caseDetail?.clinicalCaseId && (
+              <Link
+                href={`/doctor/messages?caseId=${caseDetail.clinicalCaseId}`}
+                className="admin-btn-secondary h-[44px] px-4 font-semibold rounded text-xs inline-flex items-center justify-center gap-2"
+              >
+                <span>MESSAGE CAREGIVER</span>
+              </Link>
+            )}
             <button
               type="button"
               onClick={handleStartOrOpenReview}
@@ -145,17 +157,7 @@ export default function DoctorCaseDetailPage({
       />
 
       <div className="flex-1 flex flex-col p-3 sm:p-4 md:p-5 space-y-4 w-full min-w-0">
-        <AdminAlert
-          error={error}
-          onRetry={() => {
-            setLoading(true);
-            setError(null);
-            identityApi.getDoctorCaseDetail(targetId)
-              .then(setCaseDetail)
-              .catch((err) => setError(err.message))
-              .finally(() => setLoading(false));
-          }}
-        />
+        <AdminAlert error={error} onRetry={loadCaseData} />
 
         {loading ? (
           <div className="p-16 text-center text-xs text-[var(--admin-text-muted)] uppercase tracking-wider font-mono">

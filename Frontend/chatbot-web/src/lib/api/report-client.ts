@@ -80,6 +80,10 @@ export const reportApi = {
     return request<ReportSummary>(`/${reportId}`);
   },
 
+  listAdminReports(): Promise<ReportSummary[]> {
+    return request<ReportSummary[]>("/admin");
+  },
+
   getCaseReports(caseId: string): Promise<ReportSummary[]> {
     return request<ReportSummary[]>(`/case/${caseId}`);
   },

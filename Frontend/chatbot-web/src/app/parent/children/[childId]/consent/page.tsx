@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, use } from "react";
+import { useCallback, useEffect, useState, use } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AdminHeader } from "@/components/admin/AdminHeader";
@@ -31,13 +31,16 @@ export default function ConsentPage({
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
+  const [confirmWithdrawOpen, setConfirmWithdrawOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
   // Explicit checkbox must NEVER be prechecked
   const [agreed, setAgreed] = useState(false);
 
-  useEffect(() => {
+  const loadConsent = useCallback(() => {
+    setLoading(true);
+    setError(null);
     Promise.all([
       identityApi.getChild(childId),
       identityApi.getActiveConsentVersion(),
@@ -52,8 +55,11 @@ export default function ConsentPage({
       .finally(() => setLoading(false));
   }, [childId]);
 
-  async function handleGrantConsent(e: React.FormEvent) {
-    e.preventDefault();
+  useEffect(() => {
+    loadConsent();
+  }, [loadConsent]);
+
+  async function handleGrantConsent() {
     if (!agreed) {
       setError("You must explicitly review and check the agreement box to provide consent.");
       return;
@@ -84,11 +90,12 @@ export default function ConsentPage({
     }
   }
 
-  async function handleWithdrawConsent() {
-    if (!confirm("Are you sure you want to withdraw consent? This will immediately prevent starting any new screening assessments for this child.")) {
-      return;
-    }
+  function handleWithdrawConsent() {
+    setConfirmWithdrawOpen(true);
+  }
 
+  async function executeWithdrawConsent() {
+    setConfirmWithdrawOpen(false);
     setWithdrawing(true);
     setError(null);
     setSuccess(null);
@@ -129,7 +136,7 @@ export default function ConsentPage({
       />
 
       <div className="flex-1 flex flex-col p-3 sm:p-4 md:p-5 space-y-4 w-full max-w-4xl mx-auto min-w-0">
-        <AdminAlert error={error} onRetry={() => window.location.reload()} />
+        <AdminAlert error={error} onRetry={loadConsent} />
 
         {success && (
           <div className="p-4 bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 rounded-[4px] text-xs font-semibold flex items-center gap-2">
@@ -228,14 +235,20 @@ export default function ConsentPage({
                 </p>
               </div>
 
-              {/* Explicit Consent Form */}
-              <form onSubmit={handleGrantConsent} className="space-y-4 pt-2">
-                <label className="flex items-start gap-3 p-3 border border-[var(--admin-border)] bg-[var(--admin-surface)] rounded-[4px] cursor-pointer hover:border-[var(--admin-text-muted)] transition-colors">
+              {/* Explicit Consent Confirmation (button click only — never auto-submits on checkbox toggle) */}
+              <div className="space-y-4 pt-2">
+                <label
+                  className={`flex items-start gap-3 p-3 border rounded-[4px] cursor-pointer transition-colors ${
+                    agreed
+                      ? "border-[var(--admin-action-bg)] bg-[var(--admin-surface-subtle)]"
+                      : "border-[var(--admin-border)] bg-[var(--admin-surface)] hover:border-[var(--admin-text-muted)]"
+                  }`}
+                >
                   <input
                     type="checkbox"
                     checked={agreed}
                     onChange={(e) => setAgreed(e.target.checked)}
-                    className="mt-0.5 w-4 h-4 rounded border-[var(--admin-border)] text-black focus:ring-0"
+                    className="mt-0.5 w-4 h-4 rounded border-[var(--admin-border)] accent-[var(--admin-action-bg)] focus:ring-0 cursor-pointer"
                   />
                   <span className="text-xs text-[var(--admin-text-primary)] font-medium leading-relaxed">
                     I confirm that I am the authorized parent or legal guardian of this child, and I explicitly grant consent for developmental screening data collection, question answering, and clinician review.
@@ -250,18 +263,57 @@ export default function ConsentPage({
                     CANCEL
                   </Link>
                   <button
-                    type="submit"
+                    type="button"
                     disabled={submitting || !agreed}
-                    className="admin-btn-primary h-[40px] px-6 text-xs font-bold uppercase tracking-wider disabled:opacity-50"
+                    onClick={handleGrantConsent}
+                    className="admin-btn-primary h-[40px] px-6 text-xs font-bold uppercase tracking-wider disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     {submitting ? "RECORDING CONSENT…" : "RECORD & GRANT CONSENT →"}
                   </button>
                 </div>
-              </form>
+              </div>
             </div>
           </div>
         )}
       </div>
+
+      {confirmWithdrawOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+        >
+          <div className="admin-card w-full max-w-md space-y-4 p-5 border border-[var(--admin-border-strong)]">
+            <div className="space-y-1">
+              <h3 className="text-sm font-bold uppercase tracking-wider text-[var(--admin-text-primary)]">
+                Withdraw Parental Consent?
+              </h3>
+              <p className="text-xs text-[var(--admin-text-secondary)] leading-relaxed">
+                Withdrawing consent will immediately prevent starting any new screening assessments for{" "}
+                <strong className="text-[var(--admin-text-primary)]">{child?.displayName || "this child"}</strong>{" "}
+                until consent is granted again.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--admin-border)]">
+              <button
+                type="button"
+                onClick={() => setConfirmWithdrawOpen(false)}
+                className="admin-btn-secondary h-9 px-4 text-xs font-semibold"
+              >
+                CANCEL
+              </button>
+              <button
+                type="button"
+                onClick={executeWithdrawConsent}
+                disabled={withdrawing}
+                className="h-9 px-4 text-xs font-bold uppercase rounded-[4px] bg-red-600 hover:bg-red-700 text-white"
+              >
+                CONFIRM WITHDRAWAL
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

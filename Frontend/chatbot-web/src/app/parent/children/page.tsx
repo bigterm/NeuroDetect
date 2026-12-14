@@ -74,7 +74,8 @@ export default function MyChildrenPage() {
       setActionSuccess(`Child profile for ${deleteTarget.displayName} was removed successfully.`);
       setDeleteTarget(null);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to remove child profile");
+      setError(err instanceof Error ? err.message : "Failed to remove child profile");
+      setDeleteTarget(null);
     } finally {
       setDeleting(false);
     }

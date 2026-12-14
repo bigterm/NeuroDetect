@@ -74,6 +74,13 @@ public class CaseService {
 				CaseStatus.SUBMITTED,
 				now,
 				now);
+		record.setAiSummary(
+				request.aiPredictedCategory(),
+				request.aiConfidence(),
+				request.asdRating(),
+				request.adhdRating(),
+				request.asdAdhdRating(),
+				request.normalRating());
 
 		CaseRecord saved = caseRepository.saveAndFlush(record);
 
@@ -314,7 +321,13 @@ public class CaseService {
 				record.getCreatedAt(),
 				record.getUpdatedAt(),
 				childName,
-				docName);
+				docName,
+				record.getAiPredictedCategory(),
+				record.getAiConfidence(),
+				record.getAsdRating(),
+				record.getAdhdRating(),
+				record.getAsdAdhdRating(),
+				record.getNormalRating());
 	}
 
 	private CaseStatusHistoryItem toHistoryItem(CaseStatusHistory h) {

@@ -6,6 +6,7 @@ import { AdminHeader } from "@/components/admin/AdminHeader";
 import { AdminAlert } from "@/components/admin/AdminAlert";
 import {
   screeningApi,
+  type AdaptiveBeliefState,
   type DoctorScreeningReviewDetail,
   type MultimodalAssessmentOverview,
 } from "@/lib/api/screening-client";
@@ -26,6 +27,7 @@ export default function DoctorAssessmentDetailPage({
 
   const [detail, setDetail] = useState<DoctorScreeningReviewDetail | null>(null);
   const [multimodal, setMultimodal] = useState<MultimodalAssessmentOverview | null>(null);
+  const [adaptiveState, setAdaptiveState] = useState<AdaptiveBeliefState | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"responses" | "scoring" | "ai">("responses");
@@ -38,10 +40,12 @@ export default function DoctorAssessmentDetailPage({
     Promise.all([
       screeningApi.getDoctorScreeningReview(id),
       screeningApi.getDoctorMultimodalOverview(id).catch(() => null),
+      screeningApi.getAdaptiveState(id).catch(() => null),
     ])
-      .then(([det, mm]) => {
+      .then(([det, mm, adaptive]) => {
         setDetail(det);
         setMultimodal(mm);
+        if (adaptive) setAdaptiveState(adaptive);
       })
       .catch((err) => {
         const msg = err instanceof Error ? err.message : "Failed to load assessment details";
@@ -176,7 +180,7 @@ export default function DoctorAssessmentDetailPage({
               >
                 SCORING & CLINICAL CONTEXT
               </button>
-              {multimodal && (
+              {(multimodal || adaptiveState) && (
                 <button
                   type="button"
                   onClick={() => setActiveTab("ai")}
@@ -186,7 +190,7 @@ export default function DoctorAssessmentDetailPage({
                       : "border-transparent text-[var(--admin-text-secondary)] hover:text-[var(--admin-text-primary)]"
                   }`}
                 >
-                  SUPPORTING AI TELEMETRY
+                  AI MODEL PREDICTION &amp; 0–10 RATINGS
                 </button>
               )}
             </div>
@@ -214,10 +218,10 @@ export default function DoctorAssessmentDetailPage({
                         <div className="space-y-1 max-w-2xl">
                           <div className="flex items-center gap-2">
                             <span className="font-mono font-bold text-[var(--admin-text-muted)]">
-                              Q{idx + 1}.
+                              {idx + 1}.
                             </span>
                             <span className="font-medium text-[var(--admin-text-primary)]">
-                              Question Item ({r.questionId})
+                              {r.questionText || `Question Item (${r.questionId})`}
                             </span>
                           </div>
                           {r.originalResponseText && (
@@ -290,35 +294,53 @@ export default function DoctorAssessmentDetailPage({
               </div>
             )}
 
-            {/* Tab 3: Supporting AI Telemetry */}
-            {activeTab === "ai" && multimodal && (
+            {/* Tab 3: AI Model Prediction & 0-10 Category Ratings */}
+            {activeTab === "ai" && (multimodal || adaptiveState) && (
               <div className="admin-card space-y-4">
-                <div className="pb-3 border-b border-[var(--admin-border)]">
-                  <h3 className="admin-card-title text-base font-bold">MULTIMODAL AI EVIDENCE</h3>
-                  <p className="text-xs text-[var(--admin-text-muted)] mt-0.5">
-                    Conversational acoustic and behavioral screening telemetry
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div className="p-4 rounded border border-[var(--admin-border)] bg-[var(--admin-surface-subtle)] space-y-2">
-                    <div className="font-bold uppercase text-[var(--admin-text-primary)]">
-                      Acoustic Speech Analysis
-                    </div>
-                    <p className="text-[var(--admin-text-secondary)] leading-relaxed">
-                      Speech audio transcription was conducted using local Whisper models with zero third-party cloud data transmission.
+                <div className="pb-3 border-b border-[var(--admin-border)] flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="admin-card-title text-base font-bold">AI MODEL PREDICTION &amp; 0–10 RATINGS</h3>
+                    <p className="text-xs text-[var(--admin-text-muted)] mt-0.5">
+                      Model: {adaptiveState?.aiModelVersion || "NeuroAI Adaptive Engine"} · Non-diagnostic clinical decision support
                     </p>
                   </div>
-
-                  <div className="p-4 rounded border border-[var(--admin-border)] bg-[var(--admin-surface-subtle)] space-y-2">
-                    <div className="font-bold uppercase text-[var(--admin-text-primary)]">
-                      Conversational Interaction Telemetry
-                    </div>
-                    <p className="text-[var(--admin-text-secondary)] leading-relaxed">
-                      Speech acoustics and turn-taking response latencies monitored under institutional clinical protocol.
-                    </p>
-                  </div>
+                  {adaptiveState && (
+                    <span className="px-2.5 py-1 rounded-[4px] border border-[var(--admin-action-bg)] bg-[var(--admin-surface-subtle)] font-mono text-xs font-bold uppercase text-[var(--admin-text-primary)]">
+                      {(adaptiveState.aiPredictedCategory || adaptiveState.leadingCategory || "NORMAL").replace("_", " + ")} · {Math.round((adaptiveState.confidence ?? 0) * 100)}%
+                    </span>
+                  )}
                 </div>
+
+                {adaptiveState && (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      {[
+                        { label: "ASD", val: adaptiveState.asdRating ?? Math.round((adaptiveState.asdProbability ?? 0) * 100) / 10 },
+                        { label: "ADHD", val: adaptiveState.adhdRating ?? Math.round((adaptiveState.adhdProbability ?? 0) * 100) / 10 },
+                        { label: "ASD + ADHD", val: adaptiveState.asdAdhdRating ?? Math.round((adaptiveState.asdAdhdProbability ?? 0) * 100) / 10 },
+                        { label: "NORMAL", val: adaptiveState.normalRating ?? Math.round((adaptiveState.healthyProbability ?? 0) * 100) / 10 },
+                      ].map((cat) => (
+                        <div key={cat.label} className="p-3 rounded-[4px] border border-[var(--admin-border)] bg-[var(--admin-surface-subtle)] space-y-1.5">
+                          <div className="flex items-center justify-between text-xs font-mono">
+                            <span className="font-bold text-[var(--admin-text-primary)]">{cat.label}</span>
+                            <span className="font-extrabold text-[var(--admin-text-primary)]">{cat.val.toFixed(1)}/10</span>
+                          </div>
+                          <div className="h-1.5 w-full rounded-full bg-[var(--admin-border)] overflow-hidden">
+                            <div
+                              className="h-full bg-[var(--admin-action-bg)]"
+                              style={{ width: `${Math.min(100, Math.max(0, cat.val * 10))}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    {adaptiveState.aiRationale && (
+                      <p className="text-xs font-mono text-[var(--admin-text-secondary)] p-3 rounded-[4px] border border-[var(--admin-border)] bg-[var(--admin-surface)]">
+                        {adaptiveState.aiRationale}
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 <div className="p-3 rounded border border-[var(--admin-border)] bg-[var(--admin-surface-subtle)] text-[11px] text-[var(--admin-text-muted)] leading-relaxed">
                   AI-generated findings are supporting decision-support evidence and require independent clinical interpretation.

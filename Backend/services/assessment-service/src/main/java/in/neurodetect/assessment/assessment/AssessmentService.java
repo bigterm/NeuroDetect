@@ -60,6 +60,9 @@ public class AssessmentService {
 	@org.springframework.beans.factory.annotation.Autowired(required = false)
 	private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	private in.neurodetect.assessment.ai.AiModelPredictionClient aiModelPredictionClient;
+
 	public AssessmentService(
 			AssessmentRepository assessmentRepository,
 			AssessmentResponseRepository responseRepository,
@@ -143,6 +146,11 @@ public class AssessmentService {
 
 	@Transactional
 	public RoutingOutcomeResponse saveIntake(UUID assessmentId, IntakeRequest request) {
+		return saveIntake(assessmentId, request, DEFAULT_LANGUAGE);
+	}
+
+	@Transactional
+	public RoutingOutcomeResponse saveIntake(UUID assessmentId, IntakeRequest request, String language) {
 		Assessment assessment = lockAssessment(assessmentId);
 		assertVersion(assessment, request.expectedAssessmentVersion());
 		requireStatus(assessment, AssessmentStatus.INTAKE_IN_PROGRESS);
@@ -161,7 +169,12 @@ public class AssessmentService {
 				AssessmentStatus.IN_PROGRESS,
 				"INTAKE_COMPLETED",
 				Instant.now());
-		return routingCoordinator.route(assessment, null);
+		RoutingOutcomeResponse routed = routingCoordinator.route(assessment, null);
+		if (language == null || language.isBlank() || DEFAULT_LANGUAGE.equalsIgnoreCase(language)
+				|| routed.question() == null) {
+			return routed;
+		}
+		return routingCoordinator.currentOutcome(assessment, language);
 	}
 
 	@Transactional(readOnly = true)
@@ -181,11 +194,55 @@ public class AssessmentService {
 	@Transactional(readOnly = true)
 	public AdaptiveBeliefState getAdaptiveState(UUID assessmentId) {
 		Assessment assessment = requireAssessment(assessmentId);
-		return routingCoordinator.adaptiveState(assessment);
+		AdaptiveBeliefState belief = routingCoordinator.adaptiveState(assessment);
+		AssessmentSnapshot snapshot = snapshotRepository.findByAssessmentId(assessmentId).orElse(null);
+		if (snapshot != null && snapshot.getSnapshotPayload() != null) {
+			try {
+				tools.jackson.databind.JsonNode root = objectMapper.readTree(snapshot.getSnapshotPayload());
+				tools.jackson.databind.JsonNode ai = root.path("aiPrediction");
+				if (!ai.isMissingNode() && !ai.isNull()) {
+					return new AdaptiveBeliefState(
+							belief.asdProbability(),
+							belief.adhdProbability(),
+							belief.asdAdhdProbability(),
+							belief.healthyProbability(),
+							belief.leadingCategory(),
+							ai.has("confidence") ? ai.path("confidence").asDouble(belief.confidence()) : belief.confidence(),
+							belief.topTwoMargin(),
+							belief.entropy(),
+							belief.answeredCount(),
+							belief.uncertainCount(),
+							belief.uncertainRatio(),
+							belief.redFlagCount(),
+							belief.redFlagQuestionIds(),
+							belief.activePathway(),
+							belief.categorySwitched(),
+							belief.sufficientToStop(),
+							belief.stoppingReason(),
+							belief.topTriggerQuestionIds(),
+							ai.has("asdRating") ? ai.path("asdRating").asDouble(belief.asdRating()) : belief.asdRating(),
+							ai.has("adhdRating") ? ai.path("adhdRating").asDouble(belief.adhdRating()) : belief.adhdRating(),
+							ai.has("asdAdhdRating") ? ai.path("asdAdhdRating").asDouble(belief.asdAdhdRating()) : belief.asdAdhdRating(),
+							ai.has("normalRating") ? ai.path("normalRating").asDouble(belief.normalRating()) : belief.normalRating(),
+							ai.path("predictedCategory").asString(belief.aiPredictedCategory()),
+							ai.path("servedByModelTag").asString(null),
+							ai.path("rationale").asString(null));
+				}
+			} catch (Exception ignored) {
+				// Fall back to computed adaptive belief state
+			}
+		}
+		return belief;
 	}
 
 	@Transactional
 	public AnswerSubmissionResponse submitAnswer(UUID assessmentId, AnswerSubmissionRequest request) {
+		return submitAnswer(assessmentId, request, DEFAULT_LANGUAGE);
+	}
+
+	@Transactional
+	public AnswerSubmissionResponse submitAnswer(UUID assessmentId, AnswerSubmissionRequest request, String language) {
+		String safeLanguage = (language == null || language.isBlank()) ? DEFAULT_LANGUAGE : language;
 		Assessment assessment = lockAssessment(assessmentId);
 		String idempotencyKey = request.idempotencyKey().trim();
 		AssessmentResponse previousAttempt = responseRepository
@@ -193,7 +250,7 @@ public class AssessmentService {
 				.orElse(null);
 		if (previousAttempt != null) {
 			assertSameAnswerAttempt(previousAttempt, request);
-			return answerResult(previousAttempt, routingCoordinator.currentOutcome(assessment));
+			return answerResult(previousAttempt, routingCoordinator.currentOutcome(assessment, safeLanguage));
 		}
 
 		assertVersion(assessment, request.expectedAssessmentVersion());
@@ -228,6 +285,9 @@ public class AssessmentService {
 			presentationRepository.save(presentation);
 		}
 		RoutingOutcomeResponse outcome = routingCoordinator.route(assessment, response.getId());
+		if (!DEFAULT_LANGUAGE.equalsIgnoreCase(safeLanguage) && outcome.question() != null) {
+			outcome = routingCoordinator.currentOutcome(assessment, safeLanguage);
+		}
 		return answerResult(response, outcome);
 	}
 
@@ -444,11 +504,18 @@ public class AssessmentService {
 		snapshotRepository.saveAndFlush(snapshot);
 
 		if (eventPublisher != null) {
+			AdaptiveBeliefState finalState = getAdaptiveState(assessment.getId());
 			eventPublisher.publishEvent(new in.neurodetect.assessment.cases.AssessmentSubmittedEvent(
 					assessment.getId(),
 					snapshot.getSnapshotSha256().substring(0, 16).toUpperCase(),
 					assessment.getParticipantReference(),
-					submittedAt));
+					submittedAt,
+					finalState.aiPredictedCategory(),
+					finalState.confidence(),
+					finalState.asdRating(),
+					finalState.adhdRating(),
+					finalState.asdAdhdRating(),
+					finalState.normalRating()));
 		}
 
 		return submissionResponse(assessment, snapshot);
@@ -819,6 +886,42 @@ public class AssessmentService {
 		document.put("domainCoverage", coverageRepository
 				.findByAssessmentIdOrderByDomainCode(assessment.getId())
 				.stream().map(this::snapshotCoverage).toList());
+
+		// Compute and persist AI model prediction + 0-10 category ratings inside the immutable snapshot
+		AdaptiveBeliefState belief = routingCoordinator.adaptiveState(assessment);
+		List<AssessmentResponse> activeResponses = responseRepository
+				.findByAssessmentIdOrderByAnsweredAtAscRevisionNumberAsc(assessment.getId())
+				.stream()
+				.filter(r -> r.getRecordStatus() == ResponseRecordStatus.ACTIVE)
+				.toList();
+		String answersSummary = activeResponses.stream()
+				.map(r -> r.getQuestionId() + "=" + (r.getNormalizedAnswer() != null ? r.getNormalizedAnswer() : r.getAnswerStatus().name()))
+				.collect(java.util.stream.Collectors.joining("; "));
+		in.neurodetect.assessment.ai.AiModelPredictionClient.AiPredictionResult aiPred = aiModelPredictionClient != null
+				? aiModelPredictionClient.predict(assessment.getId(), assessment.getAgeMonths(), "en", answersSummary, belief)
+				: new in.neurodetect.assessment.ai.AiModelPredictionClient.AiPredictionResult(
+						"bayesian-cat-v2",
+						"HEALTHY".equalsIgnoreCase(belief.leadingCategory()) ? "NORMAL" : belief.leadingCategory(),
+						belief.confidence(),
+						belief.asdRating(),
+						belief.adhdRating(),
+						belief.asdAdhdRating(),
+						belief.normalRating(),
+						"Derived from calibrated Bayesian adaptive screening responses.",
+						false);
+		Map<String, Object> aiMap = new LinkedHashMap<>();
+		aiMap.put("servedByModelTag", aiPred.servedByModelTag());
+		aiMap.put("predictedCategory", aiPred.predictedCategory());
+		aiMap.put("confidence", aiPred.confidence());
+		aiMap.put("asdRating", aiPred.asdRating());
+		aiMap.put("adhdRating", aiPred.adhdRating());
+		aiMap.put("asdAdhdRating", aiPred.asdAdhdRating());
+		aiMap.put("normalRating", aiPred.normalRating());
+		aiMap.put("rationale", aiPred.rationale());
+		aiMap.put("usedOllama", aiPred.usedOllama());
+		aiMap.put("topTriggerQuestionIds", belief.topTriggerQuestionIds());
+		aiMap.put("redFlagQuestionIds", belief.redFlagQuestionIds());
+		document.put("aiPrediction", aiMap);
 		try {
 			return objectMapper.writeValueAsString(document);
 		}

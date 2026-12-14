@@ -18,6 +18,8 @@ export function AdminAlert({
   onRetry,
   className = "",
 }: AdminAlertProps) {
+  const pathname = typeof window !== "undefined" ? window.location.pathname : "/admin/dashboard";
+  const returnTo = encodeURIComponent(pathname && pathname.startsWith("/") ? pathname : "/admin/dashboard");
   const content = error || message;
   if (!content) return null;
 
@@ -69,7 +71,7 @@ export function AdminAlert({
       <div className="flex items-center gap-2 flex-shrink-0">
         {is401 ? (
           <Link
-            href="/login?returnTo=/admin/patients"
+            href={`/login?returnTo=${returnTo}`}
             className="px-2 py-0.5 rounded bg-[var(--admin-action-bg)] text-[var(--admin-action-text)] text-[10px] font-bold uppercase tracking-wider hover:opacity-90 transition-opacity"
           >
             Sign In &rarr;
@@ -87,7 +89,7 @@ export function AdminAlert({
             )}
             {isAuthServiceUnavailable && (
               <Link
-                href="/login?returnTo=/admin/patients"
+                href={`/login?returnTo=${returnTo}`}
                 className="px-2 py-0.5 rounded bg-[var(--admin-action-bg)] text-[var(--admin-action-text)] text-[10px] font-bold uppercase tracking-wider hover:opacity-90 transition-opacity"
               >
                 Sign In &rarr;

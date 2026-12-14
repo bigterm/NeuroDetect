@@ -205,13 +205,29 @@ export default function ParentDashboardPage() {
             <div>
               <div className="admin-stat-label">CONSENT STATUS</div>
               <div className="admin-stat-value text-[var(--admin-text-primary)]">
-                ACTIVE
+                {loading ? (
+                  <span className="inline-block w-16 h-8 rounded bg-[var(--admin-surface-hover)] animate-pulse" />
+                ) : (stats?.registeredChildrenCount ?? 0) > 0 ? (
+                  "ACTIVE"
+                ) : (
+                  <span className="text-amber-500">PENDING</span>
+                )}
               </div>
-              <div className="admin-stat-sub">Parental consent agreement on file</div>
+              <div className="admin-stat-sub">
+                {(stats?.registeredChildrenCount ?? 0) > 0
+                  ? "Parental consent agreement on file"
+                  : "Register a child profile to grant consent"}
+              </div>
             </div>
             <div className="pt-2 border-t border-[var(--admin-border-subtle)] flex items-center justify-between text-[10px] text-[var(--admin-text-muted)] font-mono">
               <span>COMPLIANCE</span>
-              <span className="font-semibold text-emerald-500">• 100% SECURE</span>
+              <span
+                className={`font-semibold ${
+                  (stats?.registeredChildrenCount ?? 0) > 0 ? "text-emerald-500" : "text-amber-500"
+                }`}
+              >
+                {(stats?.registeredChildrenCount ?? 0) > 0 ? "• 100% SECURE" : "NO CHILD LINKED"}
+              </span>
             </div>
           </div>
         </div>
@@ -370,38 +386,40 @@ export default function ParentDashboardPage() {
                       <td className="text-right">
                         <div className="inline-flex items-center gap-1.5 justify-end">
                           {item.status === "ACTIVE" ? (
-                            <Link
-                              href={`/chat/${item.conversationId}`}
-                              className="admin-btn-primary h-8 px-3 text-xs inline-flex items-center gap-1 font-semibold rounded-[4px]"
-                            >
-                              <span>CONTINUE</span>
-                              <span>→</span>
-                            </Link>
+                            <>
+                              <Link
+                                href={`/chat/${item.conversationId}`}
+                                className="admin-btn-primary h-8 px-3 text-xs inline-flex items-center gap-1 font-semibold rounded-[4px]"
+                              >
+                                <span>CONTINUE</span>
+                                <span>→</span>
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDeleteTarget({
+                                    id: item.id,
+                                    conversationId: item.conversationId,
+                                    childName: item.childDisplayName,
+                                  })
+                                }
+                                className="admin-btn-secondary !text-red-500 hover:!bg-red-500/10 hover:!border-red-500/40 h-8 px-2 text-xs inline-flex items-center gap-1 font-semibold rounded-[4px] cursor-pointer"
+                                title={`Delete conversation for ${item.childDisplayName}`}
+                                aria-label={`Delete conversation for ${item.childDisplayName}`}
+                              >
+                                <TrashIcon className="w-3.5 h-3.5" />
+                                <span className="hidden sm:inline">DELETE</span>
+                              </button>
+                            </>
                           ) : (
                             <Link
-                              href="/parent/assessments"
+                              href={`/parent/assessments/${item.assessmentId || item.id}/summary`}
                               className="admin-btn-secondary h-8 px-3 text-xs inline-flex items-center gap-1 font-semibold rounded-[4px]"
                             >
                               <span>VIEW REPORT</span>
                               <span>→</span>
                             </Link>
                           )}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setDeleteTarget({
-                                id: item.id,
-                                conversationId: item.conversationId,
-                                childName: item.childDisplayName,
-                              })
-                            }
-                            className="admin-btn-secondary !text-red-500 hover:!bg-red-500/10 hover:!border-red-500/40 h-8 px-2 text-xs inline-flex items-center gap-1 font-semibold rounded-[4px] cursor-pointer"
-                            title={`Delete conversation for ${item.childDisplayName}`}
-                            aria-label={`Delete conversation for ${item.childDisplayName}`}
-                          >
-                            <TrashIcon className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">DELETE</span>
-                          </button>
                         </div>
                       </td>
                     </tr>

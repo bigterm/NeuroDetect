@@ -8,6 +8,10 @@ import { AdminAlert } from "@/components/admin/AdminAlert";
 import { AdminSelect } from "@/components/admin/AdminSelect";
 import { identityApi } from "@/lib/api/identity-client";
 import { ShieldIcon } from "@/components/admin/admin-icons";
+import {
+  INDIA_STATES,
+  INDIA_STATES_DISTRICTS,
+} from "@/lib/data/india-locations";
 
 const RELATIONSHIP_OPTIONS = [
   "Mother",
@@ -23,8 +27,15 @@ export default function AddChildPage() {
   const [displayName, setDisplayName] = useState("");
   const [birthDate, setBirthDate] = useState("");
   const [relationshipType, setRelationshipType] = useState("Mother");
+  const [stateName, setStateName] = useState("");
+  const [districtName, setDistrictName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function handleStateChange(nextState: string) {
+    setStateName(nextState);
+    setDistrictName("");
+  }
 
   // Maximum date is today (must be in past)
   const today = new Date().toISOString().split("T")[0];
@@ -49,6 +60,16 @@ export default function AddChildPage() {
       return;
     }
 
+    if (!stateName) {
+      setError("Please select a State / UT.");
+      return;
+    }
+
+    if (!districtName) {
+      setError("Please select a District / City.");
+      return;
+    }
+
     setSubmitting(true);
     setError(null);
 
@@ -57,6 +78,8 @@ export default function AddChildPage() {
         displayName: trimmedName,
         birthDate,
         relationshipType,
+        state: stateName || null,
+        district: districtName || null,
       });
       // Navigate to the consent page for this new child so parent can grant screening consent
       router.push(`/parent/children/${child.id}/consent?newChild=true`);
@@ -153,6 +176,51 @@ export default function AddChildPage() {
                 aria-label="Legal guardian relationship"
                 className="w-full"
               />
+            </div>
+
+            {/* State & District */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="child-state" className="admin-stat-label block text-xs mb-1">
+                  STATE / UT *
+                </label>
+                <select
+                  id="child-state"
+                  required
+                  value={stateName}
+                  onChange={(e) => handleStateChange(e.target.value)}
+                  className="admin-input w-full h-[40px] px-3 text-xs"
+                >
+                  <option value="">Select State / UT…</option>
+                  {INDIA_STATES.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="child-district" className="admin-stat-label block text-xs mb-1">
+                  DISTRICT / CITY *
+                </label>
+                <select
+                  id="child-district"
+                  required
+                  disabled={!stateName}
+                  value={districtName}
+                  onChange={(e) => setDistrictName(e.target.value)}
+                  className="admin-input w-full h-[40px] px-3 text-xs disabled:opacity-50"
+                >
+                  <option value="">
+                    {stateName ? "Select District / City…" : "Select State first…"}
+                  </option>
+                  {(INDIA_STATES_DISTRICTS[stateName] ?? []).map((dist) => (
+                    <option key={dist} value={dist}>
+                      {dist}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             {/* Data Privacy Notice */}

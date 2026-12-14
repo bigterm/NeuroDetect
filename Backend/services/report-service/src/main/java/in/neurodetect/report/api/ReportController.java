@@ -41,6 +41,12 @@ public class ReportController {
 		return ResponseEntity.status(HttpStatus.CREATED).body(response);
 	}
 
+	@GetMapping("/reports/admin")
+	@PreAuthorize("hasRole('ADMIN')")
+	public ResponseEntity<List<ReportSummaryResponse>> listAdminReports() {
+		return ResponseEntity.ok(reportService.listAdminReports());
+	}
+
 	@GetMapping("/reports/{id}")
 	@PreAuthorize("hasAnyRole('PARENT', 'DOCTOR', 'ADMIN')")
 	public ResponseEntity<ReportSummaryResponse> getReport(

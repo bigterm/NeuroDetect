@@ -19,8 +19,12 @@ export function ProgressPanel({ progress, conversationId }: ProgressPanelProps) 
     (total, domain) => total + domain.applicableQuestionCount,
     0,
   );
-  const completionPercent = applicableQuestionCount > 0
-    ? Math.min(100, Math.round((progress.activeResponseCount / applicableQuestionCount) * 100))
+  const isLargeAdaptivePool = applicableQuestionCount > 40;
+  const displayTargetCount = isLargeAdaptivePool
+    ? Math.max(15, Math.min(25, progress.activeResponseCount + 4))
+    : applicableQuestionCount;
+  const completionPercent = displayTargetCount > 0
+    ? Math.min(100, Math.round((progress.activeResponseCount / displayTargetCount) * 100))
     : 0;
 
   return (
@@ -52,10 +56,14 @@ export function ProgressPanel({ progress, conversationId }: ProgressPanelProps) 
         </div>
 
         {applicableQuestionCount > 0 && (
-          <div className="space-y-2" aria-label={`${progress.activeResponseCount} of ${applicableQuestionCount} questions answered`}>
+          <div className="space-y-2" aria-label={`${progress.activeResponseCount} of ${displayTargetCount} questions answered`}>
             <div className="flex items-center justify-between text-[11px] font-mono text-[var(--admin-text-muted)]">
-              <span>Answered</span>
-              <span>{progress.activeResponseCount}/{applicableQuestionCount}</span>
+              <span>{isLargeAdaptivePool ? "Adaptive progress" : "Answered"}</span>
+              <span>
+                {isLargeAdaptivePool
+                  ? `${progress.activeResponseCount} / ~${displayTargetCount}`
+                  : `${progress.activeResponseCount}/${applicableQuestionCount}`}
+              </span>
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-[var(--admin-surface-subtle)] border border-[var(--admin-border)]">
               <div
@@ -87,7 +95,9 @@ export function ProgressPanel({ progress, conversationId }: ProgressPanelProps) 
                   <p className="text-[10px] font-mono text-[var(--admin-text-muted)] uppercase">{titleCase(domain.status)}</p>
                 </div>
                 <span className="shrink-0 font-mono text-xs font-bold px-2 py-0.5 rounded-[3px] bg-[var(--admin-surface-subtle)] border border-[var(--admin-border)] text-[var(--admin-text-primary)]">
-                  {domain.resolvedQuestionCount}/{domain.applicableQuestionCount}
+                  {isLargeAdaptivePool
+                    ? `${domain.resolvedQuestionCount} answered`
+                    : `${domain.resolvedQuestionCount}/${domain.applicableQuestionCount}`}
                 </span>
               </li>
             ))}

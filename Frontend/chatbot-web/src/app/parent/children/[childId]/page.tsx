@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, use } from "react";
+import { useCallback, useEffect, useState, use } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AdminHeader } from "@/components/admin/AdminHeader";
@@ -17,6 +17,10 @@ import {
   ShieldIcon,
 } from "@/components/admin/admin-icons";
 import { TrashIcon } from "@/components/ui/icons";
+import {
+  INDIA_STATES,
+  INDIA_STATES_DISTRICTS,
+} from "@/lib/data/india-locations";
 
 function calculateAge(birthDateStr: string | null): string {
   if (!birthDateStr) return "Not specified";
@@ -57,8 +61,15 @@ export default function ChildDetailsPage({
   const [editName, setEditName] = useState("");
   const [editRelationship, setEditRelationship] = useState("");
   const [editBirthDate, setEditBirthDate] = useState("");
+  const [editState, setEditState] = useState("");
+  const [editDistrict, setEditDistrict] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+
+  function handleEditStateChange(nextState: string) {
+    setEditState(nextState);
+    setEditDistrict("");
+  }
 
   // Delete state
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -70,12 +81,14 @@ export default function ChildDetailsPage({
       await identityApi.deleteChild(childId);
       router.push("/parent/children");
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to remove child profile");
+      setError(err instanceof Error ? err.message : "Failed to remove child profile");
+      setConfirmingDelete(false);
       setDeletingChild(false);
     }
   }
 
-  useEffect(() => {
+  const loadChildDetails = useCallback(() => {
+    setError(null);
     Promise.all([
       identityApi.getChild(childId),
       identityApi.getChildAssessments(childId),
@@ -86,9 +99,24 @@ export default function ChildDetailsPage({
         setEditName(childData.displayName);
         setEditRelationship(childData.relationshipType);
         setEditBirthDate(childData.birthDate ?? "");
+        const resolvedState =
+          childData.state && INDIA_STATES_DISTRICTS[childData.state]
+            ? childData.state
+            : "";
+        setEditState(resolvedState);
+        const stateDistricts = resolvedState ? INDIA_STATES_DISTRICTS[resolvedState] ?? [] : [];
+        setEditDistrict(
+          childData.district && stateDistricts.includes(childData.district)
+            ? childData.district
+            : "",
+        );
       })
       .catch((err) => setError(err.message || "Failed to load child details"));
   }, [childId]);
+
+  useEffect(() => {
+    loadChildDetails();
+  }, [loadChildDetails]);
 
   async function handleStartAssessment() {
     if (!child) return;
@@ -123,6 +151,8 @@ export default function ChildDetailsPage({
         displayName: editName.trim(),
         birthDate: editBirthDate || null,
         relationshipType: editRelationship,
+        state: editState || null,
+        district: editDistrict || null,
       });
       setChild(updated);
       setIsEditing(false);
@@ -178,7 +208,7 @@ export default function ChildDetailsPage({
       />
 
       <div className="flex-1 flex flex-col p-3 sm:p-4 md:p-5 space-y-4 w-full min-w-0">
-        <AdminAlert error={error} onRetry={() => window.location.reload()} />
+        <AdminAlert error={error} onRetry={loadChildDetails} />
 
         {/* 4 Summary Metric Cards */}
         {child && (
@@ -319,6 +349,47 @@ export default function ChildDetailsPage({
                       />
                     </div>
                   </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label htmlFor="edit-state" className="admin-stat-label block text-xs mb-1">
+                        STATE / UT
+                      </label>
+                      <select
+                        id="edit-state"
+                        value={editState}
+                        onChange={(e) => handleEditStateChange(e.target.value)}
+                        className="admin-input w-full h-[40px] px-3 text-xs"
+                      >
+                        <option value="">Select State / UT…</option>
+                        {INDIA_STATES.map((st) => (
+                          <option key={st} value={st}>
+                            {st}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="edit-district" className="admin-stat-label block text-xs mb-1">
+                        DISTRICT / CITY
+                      </label>
+                      <select
+                        id="edit-district"
+                        disabled={!editState}
+                        value={editDistrict}
+                        onChange={(e) => setEditDistrict(e.target.value)}
+                        className="admin-input w-full h-[40px] px-3 text-xs disabled:opacity-50"
+                      >
+                        <option value="">
+                          {editState ? "Select District / City…" : "Select State first…"}
+                        </option>
+                        {(INDIA_STATES_DISTRICTS[editState] ?? []).map((dist) => (
+                          <option key={dist} value={dist}>
+                            {dist}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
                   <div className="flex justify-end gap-2 pt-3 mt-1 border-t border-[var(--admin-border-subtle)]">
                     <button
                       type="button"
@@ -337,7 +408,7 @@ export default function ChildDetailsPage({
                   </div>
                 </form>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
                   <div>
                     <span className="text-[var(--admin-text-muted)] text-[10px] font-mono uppercase block">
                       FULL NAME
@@ -352,6 +423,16 @@ export default function ChildDetailsPage({
                     </span>
                     <span className="text-sm font-semibold text-[var(--admin-text-primary)]">
                       {child.birthDate ? formatDate(child.birthDate) : "Not specified"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[var(--admin-text-muted)] text-[10px] font-mono uppercase block">
+                      LOCATION
+                    </span>
+                    <span className="text-sm font-semibold text-[var(--admin-text-primary)]">
+                      {child.district && child.state
+                        ? `${child.district}, ${child.state}`
+                        : child.district || child.state || "Not recorded"}
                     </span>
                   </div>
                   <div>
@@ -463,10 +544,14 @@ export default function ChildDetailsPage({
                           </td>
                           <td className="text-right">
                             <Link
-                              href={`/chat/${a.conversationId}`}
+                              href={
+                                a.status === "ACTIVE"
+                                  ? `/chat/${a.conversationId}`
+                                  : `/parent/assessments/${a.assessmentId || a.id}/summary`
+                              }
                               className="admin-btn-primary h-8 px-3 text-xs inline-flex items-center gap-1 font-semibold"
                             >
-                              <span>{a.status === "ACTIVE" ? "RESUME" : "VIEW"}</span>
+                              <span>{a.status === "ACTIVE" ? "RESUME" : "VIEW SUMMARY"}</span>
                               <span>→</span>
                             </Link>
                           </td>

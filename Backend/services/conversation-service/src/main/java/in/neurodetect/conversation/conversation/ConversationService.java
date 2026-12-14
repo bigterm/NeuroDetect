@@ -445,7 +445,9 @@ public class ConversationService {
 								values.draftPresentingConcerns(),
 								assessment.assessmentVersion()),
 						IntakeCommand.class);
-				outcome = assessmentClient.saveIntake(reservation.assessmentId(), command);
+				outcome = "en".equalsIgnoreCase(reservation.language())
+						? assessmentClient.saveIntake(reservation.assessmentId(), command)
+						: assessmentClient.saveIntake(reservation.assessmentId(), command, reservation.language());
 			}
 			return store.complete(reservation.interactionId(), planFromOutcome(
 					reservation.language(), outcome, null, true, null));
@@ -547,7 +549,9 @@ public class ConversationService {
 						current.assessmentVersion());
 				reservation = store.prepareUpstream(reservation.interactionId(), store.write(command));
 			}
-			AnswerResult result = assessmentClient.submitAnswer(reservation.assessmentId(), command);
+			AnswerResult result = "en".equalsIgnoreCase(reservation.language())
+					? assessmentClient.submitAnswer(reservation.assessmentId(), command)
+					: assessmentClient.submitAnswer(reservation.assessmentId(), command, reservation.language());
 			MessageSpec userMessage = messageSpec(
 					MessageRole.USER,
 					MessageType.USER_ANSWER,
@@ -622,7 +626,9 @@ public class ConversationService {
 							current.assessmentVersion()),
 					AnswerCommand.class);
 
-			AnswerResult result = assessmentClient.submitAnswer(reservation.assessmentId(), command);
+			AnswerResult result = "en".equalsIgnoreCase(reservation.language())
+					? assessmentClient.submitAnswer(reservation.assessmentId(), command)
+					: assessmentClient.submitAnswer(reservation.assessmentId(), command, reservation.language());
 			store.confirmCandidate(candidate.getId(), reservation.interactionId());
 
 			MessageSpec userMessage = messageSpec(

@@ -32,6 +32,24 @@ export default function AdminSettingsPage() {
   const [maintenanceMode, setMaintenanceMode] = useState(false);
 
   useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("nd_admin_institutional_settings_v1");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (typeof parsed.orgName === "string") setOrgName(parsed.orgName);
+        if (typeof parsed.contactEmail === "string") setContactEmail(parsed.contactEmail);
+        if (typeof parsed.sessionTimeoutMins === "string") setSessionTimeoutMins(parsed.sessionTimeoutMins);
+        if (typeof parsed.auditRetentionDays === "string") setAuditRetentionDays(parsed.auditRetentionDays);
+        if (typeof parsed.mfaEnforced === "boolean") setMfaEnforced(parsed.mfaEnforced);
+        if (typeof parsed.autoAssignmentRouting === "boolean") setAutoAssignmentRouting(parsed.autoAssignmentRouting);
+        if (typeof parsed.aiDecisionSupport === "boolean") setAiDecisionSupport(parsed.aiDecisionSupport);
+        if (typeof parsed.hipaaAuditStreaming === "boolean") setHipaaAuditStreaming(parsed.hipaaAuditStreaming);
+        if (typeof parsed.maintenanceMode === "boolean") setMaintenanceMode(parsed.maintenanceMode);
+      }
+    } catch {
+      // ignore corrupted storage
+    }
+
     identityApi
       .getActiveConsentVersion()
       .then(setActiveConsent)
@@ -41,7 +59,25 @@ export default function AdminSettingsPage() {
 
   const handleSave = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    setSavedNotice("Institutional configuration preferences updated successfully.");
+    try {
+      window.localStorage.setItem(
+        "nd_admin_institutional_settings_v1",
+        JSON.stringify({
+          orgName,
+          contactEmail,
+          sessionTimeoutMins,
+          auditRetentionDays,
+          mfaEnforced,
+          autoAssignmentRouting,
+          aiDecisionSupport,
+          hipaaAuditStreaming,
+          maintenanceMode,
+        }),
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+    setSavedNotice("Institutional configuration preferences updated successfully and persisted across reloads.");
     setTimeout(() => setSavedNotice(null), 4000);
   };
 

@@ -30,6 +30,15 @@ const CLINICAL_CATEGORIES = [
   { value: "INCONCLUSIVE", label: "INCONCLUSIVE / Needs Follow-up" },
 ] as const;
 
+function normalizeClinicalCategory(raw?: string | null): string {
+  const upper = (raw || "").trim().toUpperCase().replace("+", "_").replace(/\s+/g, "_");
+  if (upper === "ASD" || upper === "ADHD" || upper === "ASD_ADHD" || upper === "INCONCLUSIVE") {
+    return upper;
+  }
+  if (upper === "NORMAL" || upper === "HEALTHY") return "HEALTHY";
+  return "HEALTHY";
+}
+
 export default function DoctorReviewConsolePage({
   params,
 }: {
@@ -57,11 +66,12 @@ export default function DoctorReviewConsolePage({
 
   const [returnModalOpen, setReturnModalOpen] = useState(false);
   const [returnReason, setReturnReason] = useState("");
+  const [confirmAction, setConfirmAction] = useState<"SUBMIT" | "APPROVE" | "RELEASE" | null>(null);
 
   const [approveComments, setApproveComments] = useState("");
-  const [aiPredictedCategory, setAiPredictedCategory] = useState<string>("ASD");
+  const [aiPredictedCategory, setAiPredictedCategory] = useState<string>("HEALTHY");
   const [doctorVerdict, setDoctorVerdict] = useState<"CORRECT" | "OVERRIDE">("CORRECT");
-  const [doctorVerifiedCategory, setDoctorVerifiedCategory] = useState<string>("ASD");
+  const [doctorVerifiedCategory, setDoctorVerifiedCategory] = useState<string>("HEALTHY");
   const [trainingConsentGranted, setTrainingConsentGranted] = useState<boolean>(false);
   const [generatingReport, setGeneratingReport] = useState(false);
 
@@ -82,9 +92,11 @@ export default function DoctorReviewConsolePage({
           .getAdaptiveState(data.assessmentId)
           .then((state) => {
             setAdaptiveState(state);
-            if (state?.leadingCategory) {
-              setAiPredictedCategory(state.leadingCategory);
-              setDoctorVerifiedCategory(state.leadingCategory);
+            const rawPredicted = state?.aiPredictedCategory || state?.leadingCategory;
+            if (rawPredicted) {
+              const normalized = normalizeClinicalCategory(rawPredicted);
+              setAiPredictedCategory(normalized);
+              setDoctorVerifiedCategory(normalized);
             }
           })
           .catch(() => {});
@@ -112,7 +124,7 @@ export default function DoctorReviewConsolePage({
   async function handleSaveNotes() {
     if (!review) return;
     if (!noteText.trim()) {
-      alert("Clinical notes cannot be empty.");
+      setError("Clinical notes cannot be empty.");
       return;
     }
     setSavingNotes(true);
@@ -126,7 +138,7 @@ export default function DoctorReviewConsolePage({
       setNotesSavedMessage("Notes saved successfully.");
       setTimeout(() => setNotesSavedMessage(null), 3000);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to save draft notes.");
+      setError(err instanceof Error ? err.message : "Failed to save draft notes.");
     } finally {
       setSavingNotes(false);
     }
@@ -147,47 +159,60 @@ export default function DoctorReviewConsolePage({
       setInfoReason("");
       setInfoQuestion("");
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to request additional information.");
+      setError(err instanceof Error ? err.message : "Failed to request additional information.");
     } finally {
       setSubmittingAction(false);
     }
   }
 
-  async function handleSubmitReview() {
+  function handleSubmitReview() {
     if (!review) return;
     if (!noteText.trim()) {
-      alert("Please enter and save clinical observation notes before submitting for approval.");
+      setError("Please enter and save clinical observation notes before submitting for approval.");
       return;
     }
-    if (!confirm("Submit this clinical review for final approval?")) return;
+    setConfirmAction("SUBMIT");
+  }
+
+  async function executeSubmitReview() {
+    if (!review) return;
+    setConfirmAction(null);
     setSubmittingAction(true);
     try {
+      let expectedVersion = review.version;
       if (noteText.trim() !== (review.currentNoteText ?? "").trim()) {
-        await reviewApi.saveNotes(review.id, {
+        const saved = await reviewApi.saveNotes(review.id, {
           noteText: noteText.trim(),
-          expectedVersion: review.version,
+          expectedVersion,
         });
+        expectedVersion = saved.version;
       }
       const updated = await reviewApi.submitReview(review.id, {
-        expectedVersion: review.version,
+        expectedVersion,
       });
       setReview(updated);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to submit review.");
+      setError(err instanceof Error ? err.message : "Failed to submit review.");
     } finally {
       setSubmittingAction(false);
     }
   }
 
-  async function handleApproveReview() {
+  function handleApproveReview() {
     if (!review) return;
-    if (!confirm("Are you sure you want to approve this clinical review?")) return;
+    setConfirmAction("APPROVE");
+  }
+
+  async function executeApproveReview() {
+    if (!review) return;
+    setConfirmAction(null);
     setSubmittingAction(true);
     try {
       const updated = await reviewApi.approveReview(review.id, {
         comments: approveComments.trim() || undefined,
         expectedVersion: review.version,
-        aiPredictedCategory: adaptiveState?.leadingCategory ?? aiPredictedCategory,
+        aiPredictedCategory:
+          adaptiveState?.aiPredictedCategory ?? adaptiveState?.leadingCategory ?? aiPredictedCategory,
         aiConfidence: adaptiveState?.confidence,
         doctorVerdict,
         doctorVerifiedCategory,
@@ -205,7 +230,7 @@ export default function DoctorReviewConsolePage({
           .catch(() => {});
       }, 1500);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to approve review.");
+      setError(err instanceof Error ? err.message : "Failed to approve review.");
     } finally {
       setSubmittingAction(false);
     }
@@ -223,15 +248,20 @@ export default function DoctorReviewConsolePage({
       setReturnModalOpen(false);
       setReturnReason("");
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to return review.");
+      setError(err instanceof Error ? err.message : "Failed to return review.");
     } finally {
       setSubmittingAction(false);
     }
   }
 
-  async function handleReleaseReview() {
+  function handleReleaseReview() {
     if (!review) return;
-    if (!confirm("Release this approved review report to the child's caregiver?")) return;
+    setConfirmAction("RELEASE");
+  }
+
+  async function executeReleaseReview() {
+    if (!review) return;
+    setConfirmAction(null);
     setSubmittingAction(true);
     try {
       const updated = await reviewApi.releaseReview(review.id, {
@@ -239,7 +269,7 @@ export default function DoctorReviewConsolePage({
       });
       setReview(updated);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to release review.");
+      setError(err instanceof Error ? err.message : "Failed to release review.");
     } finally {
       setSubmittingAction(false);
     }
@@ -259,7 +289,7 @@ export default function DoctorReviewConsolePage({
         window.open(reportApi.getDownloadUrl(rpt.id), "_blank");
       }
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to generate clinician-reviewed report.");
+      setError(err instanceof Error ? err.message : "Failed to generate clinician-reviewed report.");
     } finally {
       setGeneratingReport(false);
     }
@@ -278,10 +308,10 @@ export default function DoctorReviewConsolePage({
         actions={
           <div className="flex items-center gap-2.5">
             <Link
-              href={review ? `/doctor/cases/${review.caseId}` : "/doctor/patients"}
+              href="/doctor/reviews"
               className="admin-btn-secondary h-[44px] px-4 font-semibold rounded text-xs inline-flex items-center justify-center gap-2"
             >
-              <span>← PATIENT RECORD</span>
+              <span>← REVIEW QUEUE</span>
             </Link>
             {review?.reviewStatus === "IN_PROGRESS" && (
               <button
@@ -378,13 +408,16 @@ export default function DoctorReviewConsolePage({
                     CLINICAL ACTIONS
                   </span>
                   <div className="flex flex-col gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setInfoModalOpen(true)}
-                      className="admin-btn-secondary h-8 px-3 text-xs font-semibold justify-start"
-                    >
-                      <span>? REQUEST ADDITIONAL INFO</span>
-                    </button>
+                    {(review.reviewStatus === "IN_PROGRESS" ||
+                      review.reviewStatus === "READY_FOR_APPROVAL") && (
+                      <button
+                        type="button"
+                        onClick={() => setInfoModalOpen(true)}
+                        className="admin-btn-secondary h-8 px-3 text-xs font-semibold justify-start"
+                      >
+                        <span>? REQUEST ADDITIONAL INFO</span>
+                      </button>
+                    )}
                     {review.reviewStatus === "READY_FOR_APPROVAL" && (
                       <button
                         type="button"
@@ -424,7 +457,7 @@ export default function DoctorReviewConsolePage({
                     <div className="flex items-center justify-between">
                       <span className="text-[var(--admin-text-muted)]">LEADING SIGNAL</span>
                       <span className="font-bold text-[var(--admin-text-primary)]">
-                        {adaptiveState.leadingCategory}
+                        {(adaptiveState.aiPredictedCategory || adaptiveState.leadingCategory).replace("_", " + ")}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
@@ -449,7 +482,7 @@ export default function DoctorReviewConsolePage({
                     )}
                     <div className="pt-1">
                       <Link
-                        href={`/doctor/assessments/${review.assessmentId}`}
+                        href={`/doctor/screenings/${review.assessmentId}/review`}
                         className="text-[11px] font-bold underline text-[var(--admin-text-primary)]"
                       >
                         INSPECT FULL RESPONSES →
@@ -463,14 +496,16 @@ export default function DoctorReviewConsolePage({
               <div className="admin-card space-y-3">
                 <div className="flex items-center justify-between pb-3 border-b border-[var(--admin-border)]">
                   <h3 className="admin-card-title text-base font-bold">REVIEWED REPORTS</h3>
-                  <button
-                    type="button"
-                    onClick={handleGenerateReviewedReport}
-                    disabled={generatingReport}
-                    className="admin-btn-secondary h-7 px-2.5 text-[11px] font-semibold"
-                  >
-                    {generatingReport ? "Generating…" : "+ Generate"}
-                  </button>
+                  {(review.reviewStatus === "APPROVED" || review.reviewStatus === "RELEASED") && (
+                    <button
+                      type="button"
+                      onClick={handleGenerateReviewedReport}
+                      disabled={generatingReport}
+                      className="admin-btn-secondary h-7 px-2.5 text-[11px] font-semibold"
+                    >
+                      {generatingReport ? "Generating…" : "+ Generate"}
+                    </button>
+                  )}
                 </div>
 
                 {reports.length === 0 ? (
@@ -527,25 +562,30 @@ export default function DoctorReviewConsolePage({
                 <textarea
                   value={noteText}
                   onChange={(e) => setNoteText(e.target.value)}
+                  readOnly={review.reviewStatus === "APPROVED" || review.reviewStatus === "RELEASED"}
                   placeholder="Record objective clinical observations, review of behavioral screening questionnaire, relevant developmental history, and recommendations..."
                   rows={14}
-                  className="admin-input flex-1 w-full p-4 text-xs sm:text-sm font-sans leading-relaxed resize-none rounded-sm"
+                  className="admin-input flex-1 w-full p-4 text-xs sm:text-sm font-sans leading-relaxed resize-none rounded-sm read-only:opacity-80 read-only:cursor-not-allowed"
                 />
 
                 <div className="flex items-center justify-between pt-2">
                   <span className="text-[11px] text-[var(--admin-text-muted)] font-mono">
                     {noteText.length} characters recorded
+                    {(review.reviewStatus === "APPROVED" || review.reviewStatus === "RELEASED") &&
+                      " • LOCKED (FINALIZED)"}
                   </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleSaveNotes}
-                      disabled={savingNotes || !noteText.trim()}
-                      className="admin-btn-secondary h-9 px-4 text-xs font-bold"
-                    >
-                      {savingNotes ? "SAVING DRAFT…" : "SAVE DRAFT NOTES"}
-                    </button>
-                  </div>
+                  {review.reviewStatus !== "APPROVED" && review.reviewStatus !== "RELEASED" && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleSaveNotes}
+                        disabled={savingNotes || !noteText.trim()}
+                        className="admin-btn-secondary h-9 px-4 text-xs font-bold"
+                      >
+                        {savingNotes ? "SAVING DRAFT…" : "SAVE DRAFT NOTES"}
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -561,7 +601,12 @@ export default function DoctorReviewConsolePage({
                       </p>
                     </div>
                     <span className="admin-badge admin-badge-neutral text-[10px] font-mono">
-                      AI SIGNAL: {adaptiveState?.leadingCategory ?? aiPredictedCategory}
+                      AI SIGNAL:{" "}
+                      {normalizeClinicalCategory(
+                        adaptiveState?.aiPredictedCategory ??
+                          adaptiveState?.leadingCategory ??
+                          aiPredictedCategory
+                      )}
                       {adaptiveState ? ` (${Math.round(adaptiveState.confidence * 100)}%)` : ""}
                     </span>
                   </div>
@@ -571,7 +616,13 @@ export default function DoctorReviewConsolePage({
                       type="button"
                       onClick={() => {
                         setDoctorVerdict("CORRECT");
-                        setDoctorVerifiedCategory(adaptiveState?.leadingCategory ?? aiPredictedCategory);
+                        setDoctorVerifiedCategory(
+                          normalizeClinicalCategory(
+                            adaptiveState?.aiPredictedCategory ??
+                              adaptiveState?.leadingCategory ??
+                              aiPredictedCategory
+                          )
+                        );
                       }}
                       className={`p-3 border rounded-[4px] text-left transition-all ${
                         doctorVerdict === "CORRECT"
@@ -613,7 +664,7 @@ export default function DoctorReviewConsolePage({
                       <select
                         id="aiHypSelect"
                         value={aiPredictedCategory}
-                        disabled={Boolean(adaptiveState?.leadingCategory)}
+                        disabled={Boolean(adaptiveState?.aiPredictedCategory || adaptiveState?.leadingCategory)}
                         onChange={(e) => setAiPredictedCategory(e.target.value)}
                         className="admin-input w-full h-9 px-2.5 text-xs disabled:opacity-70"
                       >
@@ -635,7 +686,11 @@ export default function DoctorReviewConsolePage({
                         onChange={(e) => {
                           const next = e.target.value;
                           setDoctorVerifiedCategory(next);
-                          const baseline = adaptiveState?.leadingCategory ?? aiPredictedCategory;
+                          const baseline = normalizeClinicalCategory(
+                            adaptiveState?.aiPredictedCategory ??
+                              adaptiveState?.leadingCategory ??
+                              aiPredictedCategory
+                          );
                           setDoctorVerdict(next === baseline ? "CORRECT" : "OVERRIDE");
                         }}
                         className="admin-input w-full h-9 px-2.5 text-xs font-semibold"
@@ -816,6 +871,74 @@ export default function DoctorReviewConsolePage({
                 className="admin-btn-primary h-[40px] px-6 text-xs font-bold shadow-sm text-amber-400"
               >
                 {submittingAction ? "RETURNING…" : "RETURN TO DRAFT"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Monochrome Confirmation Modal for Submit / Approve / Release */}
+      {confirmAction && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-review-action-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
+        >
+          <div className="admin-card max-w-md w-full space-y-4 shadow-2xl p-6 bg-[var(--admin-surface)] border border-[var(--admin-border-strong)] rounded">
+            <div className="flex items-start justify-between pb-3 border-b border-[var(--admin-border)]">
+              <div>
+                <h3
+                  id="confirm-review-action-title"
+                  className="text-base font-bold text-[var(--admin-text-primary)] uppercase tracking-wide"
+                >
+                  {confirmAction === "SUBMIT"
+                    ? "Submit Review for Approval"
+                    : confirmAction === "APPROVE"
+                    ? "Confirm Clinical Sign-Off"
+                    : "Release Report to Caregiver"}
+                </h3>
+                <p className="text-xs text-[var(--admin-text-muted)] mt-1">
+                  {confirmAction === "SUBMIT"
+                    ? "Save your latest clinical notes and move this review to READY FOR APPROVAL."
+                    : confirmAction === "APPROVE"
+                    ? "Sign off this clinical review and record your AI agreement/override verdict in the audit trail."
+                    : "Make the clinician-reviewed PDF report visible and downloadable in the caregiver's portal."}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmAction(null)}
+                className="p-1 text-[var(--admin-text-secondary)] hover:text-[var(--admin-text-primary)]"
+                aria-label="Close confirmation dialog"
+              >
+                <CloseIcon className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmAction(null)}
+                className="admin-btn-secondary h-[40px] px-5 text-xs font-semibold"
+              >
+                CANCEL
+              </button>
+              <button
+                type="button"
+                disabled={submittingAction}
+                onClick={() => {
+                  if (confirmAction === "SUBMIT") executeSubmitReview();
+                  else if (confirmAction === "APPROVE") executeApproveReview();
+                  else executeReleaseReview();
+                }}
+                className="admin-btn-primary h-[40px] px-6 text-xs font-bold shadow-sm"
+              >
+                {confirmAction === "SUBMIT"
+                  ? "CONFIRM SUBMIT"
+                  : confirmAction === "APPROVE"
+                  ? "CONFIRM APPROVAL"
+                  : "CONFIRM RELEASE"}
               </button>
             </div>
           </div>

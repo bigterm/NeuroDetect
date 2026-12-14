@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { AdminAlert } from "@/components/admin/AdminAlert";
 import { AdminSelect, type SelectOption } from "@/components/admin/AdminSelect";
@@ -26,7 +26,9 @@ export default function ParentProfilePage() {
   const [phoneNumber, setPhoneNumber] = useState("");
   const [preferredLanguage, setPreferredLanguage] = useState<"en" | "hi" | "hi-Latn">("en");
 
-  useEffect(() => {
+  const loadProfile = useCallback(() => {
+    setLoading(true);
+    setError(null);
     identityApi.getProfile()
       .then((data) => {
         setProfile(data);
@@ -41,6 +43,10 @@ export default function ParentProfilePage() {
       .catch((err) => setError(err.message || "Failed to load profile"))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    loadProfile();
+  }, [loadProfile]);
 
   async function handleSave(event: React.FormEvent) {
     event.preventDefault();
@@ -92,7 +98,7 @@ export default function ParentProfilePage() {
       />
 
       <div className="flex-1 flex flex-col p-3 sm:p-4 md:p-5 space-y-4 w-full max-w-4xl mx-auto min-w-0">
-        <AdminAlert error={error} onRetry={() => window.location.reload()} />
+        <AdminAlert error={error} onRetry={loadProfile} />
 
         {success && (
           <div className="p-4 bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 rounded-[4px] text-xs font-semibold flex items-center gap-2">

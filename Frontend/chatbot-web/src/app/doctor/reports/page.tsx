@@ -23,6 +23,7 @@ const STATUS_OPTIONS = [
 
 interface ReportWithCase extends ReportSummary {
   patientName?: string;
+  assignmentCaseId?: string;
 }
 
 export default function DoctorReportsPage() {
@@ -48,6 +49,7 @@ export default function DoctorReportsPage() {
           allReports.push({
             ...r,
             patientName: c.childDisplayName,
+            assignmentCaseId: c.caseId,
           });
         });
       }));
@@ -320,7 +322,7 @@ export default function DoctorReportsPage() {
                             </a>
                           ) : (
                             <Link
-                              href={`/doctor/cases/${rpt.caseId}`}
+                              href={`/doctor/cases/${rpt.assignmentCaseId || rpt.caseId}`}
                               className="admin-btn-secondary h-8 px-2.5 text-xs font-semibold"
                             >
                               VIEW CASE

@@ -284,14 +284,12 @@ export default function AdminCaseDetailPage({
                             </td>
                             <td className="text-right">
                               {r.status === "AVAILABLE" ? (
-                                <a
-                                  href={reportApi.getDownloadUrl(r.id)}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="admin-btn-secondary text-[11px] h-7 px-2.5"
+                                <span
+                                  title="Patient report PDFs are restricted to assigned clinicians and authorized caregivers under DPDP."
+                                  className="admin-badge admin-badge-neutral text-[10px] font-mono"
                                 >
-                                  Download PDF
-                                </a>
+                                  DPDP PROTECTED
+                                </span>
                               ) : (
                                 <span className="text-xs text-[var(--admin-text-muted)]">—</span>
                               )}

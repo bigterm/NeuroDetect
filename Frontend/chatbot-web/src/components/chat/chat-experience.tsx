@@ -6,6 +6,7 @@ import { AnswerPanel } from "@/components/chat/answer-panel";
 import { ChatHeader } from "@/components/chat/chat-header";
 import { MessageList } from "@/components/chat/message-list";
 import { ProgressPanel } from "@/components/chat/progress-panel";
+import { VoiceOnlySurface } from "@/components/chat/voice-only-surface";
 import { ErrorNotice, toFriendlyError, type FriendlyError } from "@/components/ui/error-notice";
 import { ShieldIcon, SparkIcon } from "@/components/ui/icons";
 import { conversationApi } from "@/lib/api/conversation-client";
@@ -334,7 +335,7 @@ export function ChatExperience({ conversationId: initialConversationId }: { conv
   );
 
   return (
-    <div className="min-h-svh bg-[var(--admin-bg)] admin-grid-bg text-[var(--admin-text-primary)] transition-colors flex flex-col">
+    <div className="h-svh max-h-svh overflow-hidden bg-[var(--admin-bg)] admin-grid-bg text-[var(--admin-text-primary)] transition-colors flex flex-col">
       <ChatHeader
         language={preferredLanguage ?? current?.language ?? "en"}
         interactionMode={activeMode}
@@ -350,26 +351,21 @@ export function ChatExperience({ conversationId: initialConversationId }: { conv
 
       <p className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</p>
 
-      <div id="main-content" className="flex-1 mx-auto w-full max-w-[1360px] px-4 py-5 sm:px-6 sm:py-6">
-        {/* Synthetic dev environment notice */}
-        <div className="mb-4 flex items-center justify-center gap-2 rounded-[4px] border border-[var(--admin-border)] bg-[var(--admin-surface)] px-4 py-2 text-center text-xs text-[var(--admin-text-muted)] font-mono shadow-sm">
-          <ShieldIcon className="size-3.5 shrink-0" />
-          <span>CONFIDENTIAL PEDIATRIC ASSESSMENT • SYNTHETIC CLINICAL ENVIRONMENT</span>
+      <div id="main-content" className="flex-1 min-h-0 flex flex-col mx-auto w-full max-w-[1360px] px-3 py-2 sm:px-5 sm:py-3 overflow-hidden">
+        {/* Compact environment notice */}
+        <div className="mb-2 flex items-center justify-center gap-2 rounded-[4px] border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-1 text-center text-[10px] text-[var(--admin-text-muted)] font-mono shrink-0">
+          <ShieldIcon className="size-3 shrink-0" />
+          <span>CONFIDENTIAL PEDIATRIC ASSESSMENT • ADAPTIVE MULTILINGUAL SCREENING</span>
         </div>
 
         {languageNotice && languageNotice !== "en" && (
-          <section className="mb-4 flex flex-col gap-3 rounded-[4px] border border-emerald-500/40 bg-[var(--admin-surface-subtle)] p-4 sm:flex-row sm:items-center sm:justify-between text-xs" role="status">
-            <div>
-              <p className="font-bold text-[var(--admin-text-primary)] uppercase tracking-wide">
-                Language Updated: {languageNotice === "hi" ? "हिन्दी (Hindi)" : "Hinglish (Roman Hindi)"}
-              </p>
-              <p className="mt-1 text-[var(--admin-text-muted)]">
-                Questionnaire items, clinical options, and voice synthesis have been localized to {languageNotice === "hi" ? "Hindi" : "Hinglish"}.
-              </p>
-            </div>
+          <section className="mb-2 flex items-center justify-between gap-3 rounded-[4px] border border-emerald-500/40 bg-[var(--admin-surface-subtle)] px-3 py-1.5 text-xs shrink-0" role="status">
+            <p className="font-bold text-[var(--admin-text-primary)] uppercase tracking-wide truncate">
+              Language Updated: {languageNotice === "hi" ? "हिन्दी (Hindi)" : "Hinglish (Roman Hindi)"}
+            </p>
             <button
               type="button"
-              className="admin-btn-secondary h-[32px] px-3 font-bold text-xs uppercase rounded-[4px] shrink-0"
+              className="admin-btn-secondary h-[26px] px-2.5 font-bold text-[10px] uppercase rounded-[4px] shrink-0"
               onClick={() => setLanguageNotice(null)}
             >
               Dismiss
@@ -452,21 +448,55 @@ export function ChatExperience({ conversationId: initialConversationId }: { conv
               )}
             </div>
           )
+        ) : activeMode === "AUDIO_ONLY" &&
+            loaded.current.question &&
+            loaded.current.nextAction === "AWAIT_USER_INPUT" &&
+            loaded.current.conversationStatus === "ACTIVE" ? (
+          <div className="flex-1 min-h-0 flex flex-col overflow-hidden rounded-[4px] border border-[var(--admin-border)] bg-[var(--admin-surface)] shadow-sm">
+            {error && (
+              <div className="p-3 border-b border-[var(--admin-border)] shrink-0">
+                <ErrorNotice
+                  error={error}
+                  compact
+                  onRetry={retryAction ? () => void retryAction.run() : () => void refreshFromButton()}
+                  retryLabel={retryAction?.label ?? "Refresh state"}
+                />
+              </div>
+            )}
+            <VoiceOnlySurface
+              conversationId={loaded.current.conversationId}
+              question={loaded.current.question}
+              questionText={
+                questionMessage?.text ??
+                loaded.current.message?.text ??
+                "Please answer the current question."
+              }
+              language={
+                (preferredLanguage ?? questionMessage?.language ?? loaded.current.language ?? "en") as SupportedLanguage
+              }
+              answeredCount={loaded.progress.activeResponseCount}
+              busy={busy}
+              onSelectOption={submitStructuredAnswer}
+              onSubmitFreeText={submitFreeText}
+              onSwitchToText={() => handleModeChange("TEXT_AND_AUDIO")}
+            />
+          </div>
         ) : (
-          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-            {/* Left Column: Messages and Active Intake/Question Workspace */}
-            <main className="min-w-0 overflow-hidden rounded-[4px] border border-[var(--admin-border)] bg-[var(--admin-surface)] shadow-sm">
-              <div className="border-b border-[var(--admin-border)] bg-[var(--admin-surface-subtle)] px-5 py-3.5">
+          <div className="flex-1 min-h-0 grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] overflow-hidden">
+            {/* Left Column: Viewport-locked ChatGPT thread (scrollable history + pinned bottom options) */}
+            <main className="min-w-0 min-h-0 flex flex-col overflow-hidden rounded-[4px] border border-[var(--admin-border)] bg-[var(--admin-surface)] shadow-sm">
+              <div className="border-b border-[var(--admin-border)] bg-[var(--admin-surface-subtle)] px-4 py-2.5 shrink-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--admin-text-muted)]">
-                      CAREGIVER CLINICAL INTAKE
-                    </p>
-                    <h1 className="mt-0.5 text-base font-bold tracking-tight text-[var(--admin-text-primary)] uppercase">
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--admin-text-muted)]">
+                      CAREGIVER SCREENING
+                    </span>
+                    <span className="text-[var(--admin-text-muted)]">·</span>
+                    <h1 className="text-xs sm:text-sm font-bold tracking-tight text-[var(--admin-text-primary)] uppercase">
                       {stageLabel(loaded.current)}
                     </h1>
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-[4px] border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[11px] font-mono font-bold text-emerald-500 uppercase">
+                  <span className="px-2 py-0.5 rounded-[4px] border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[10px] font-mono font-bold text-emerald-500 uppercase">
                     • ENGINE CONNECTED
                   </span>
                 </div>
@@ -479,9 +509,13 @@ export function ChatExperience({ conversationId: initialConversationId }: { conv
                 onLoadEarlier={() => void loadEarlierMessages()}
               />
 
-              <div ref={answerRegionRef} tabIndex={-1} className="border-t border-[var(--admin-border)] bg-[var(--admin-surface)] p-4 outline-none sm:p-6">
+              <div
+                ref={answerRegionRef}
+                tabIndex={-1}
+                className="shrink-0 max-h-[62vh] overflow-y-auto border-t border-[var(--admin-border)] bg-[var(--admin-surface)] p-3 sm:p-4 outline-none"
+              >
                 {error && (
-                  <div className="mb-4">
+                  <div className="mb-3">
                     <ErrorNotice
                       error={error}
                       compact
@@ -510,15 +544,15 @@ export function ChatExperience({ conversationId: initialConversationId }: { conv
             </main>
 
             {/* Right Column: Progress & Telemetry */}
-            <div className="lg:sticky lg:top-[96px] space-y-4">
+            <div className="hidden lg:flex lg:flex-col min-h-0 overflow-y-auto space-y-3">
               <ProgressPanel progress={loaded.progress} conversationId={activeConversationId} />
             </div>
           </div>
         )}
       </div>
 
-      <footer className="mx-auto w-full max-w-[1360px] px-4 py-4 text-center text-xs font-mono text-[var(--admin-text-muted)] border-t border-[var(--admin-border)] bg-[var(--admin-surface)] mt-auto">
-        THIS ASSESSMENT IS A CLINICAL SCREENING-SUPPORT INSTRUMENT AND DOES NOT PROVIDE AN AUTONOMOUS MEDICAL DIAGNOSIS.
+      <footer className="mx-auto w-full px-4 py-1.5 text-center text-[10px] font-mono text-[var(--admin-text-muted)] border-t border-[var(--admin-border)] bg-[var(--admin-surface)] shrink-0">
+        CLINICAL SCREENING-SUPPORT INSTRUMENT — DOES NOT PROVIDE AN AUTONOMOUS MEDICAL DIAGNOSIS.
       </footer>
     </div>
   );

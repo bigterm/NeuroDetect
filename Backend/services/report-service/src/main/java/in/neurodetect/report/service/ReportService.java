@@ -204,6 +204,13 @@ public class ReportService {
 	}
 
 	@Transactional(readOnly = true)
+	public List<ReportSummaryResponse> listAdminReports() {
+		return reportRepository.findTop100ByOrderByCreatedAtDesc().stream()
+				.map(this::toSummary)
+				.toList();
+	}
+
+	@Transactional(readOnly = true)
 	public List<ReportSummaryResponse> getCaseReports(Jwt jwt, UUID caseId) {
 		CaseView caseView = caseClient.getCaseById(caseId);
 		if (caseView == null) {
@@ -342,17 +349,24 @@ public class ReportService {
 					String normalizedAnswer = respNode.path("normalizedAnswer").asText(null);
 					String originalResponseText = respNode.path("originalResponseText").asText(null);
 
-					// Retrieve pinned question wording in displayed language
+					// Retrieve pinned question wording & friendly answer label in displayed language
 					String lang = requestedLanguage != null && !requestedLanguage.isBlank() ? requestedLanguage : "en";
 					String promptText = null;
 					VersionedQuestionView vq = questionBankClient.getQuestion(qCode, qVer, qId, lang);
+					if ((vq == null || vq.text() == null) && !"en".equalsIgnoreCase(lang)) {
+						// Fallback to English if requested translation not published
+						vq = questionBankClient.getQuestion(qCode, qVer, qId, "en");
+					}
 					if (vq != null && vq.text() != null) {
 						promptText = vq.text();
-					} else if (!"en".equalsIgnoreCase(lang)) {
-						// Fallback to English if requested translation not published
-						VersionedQuestionView enVq = questionBankClient.getQuestion(qCode, qVer, qId, "en");
-						if (enVq != null && enVq.text() != null) {
-							promptText = enVq.text();
+					}
+					String displayAnswer = normalizedAnswer;
+					if (vq != null && vq.options() != null && normalizedAnswer != null) {
+						for (var opt : vq.options()) {
+							if (opt.code() != null && opt.code().equalsIgnoreCase(normalizedAnswer) && opt.label() != null) {
+								displayAnswer = opt.label();
+								break;
+							}
 						}
 					}
 
@@ -362,7 +376,7 @@ public class ReportService {
 							qVer,
 							promptText,
 							answerStatus,
-							normalizedAnswer,
+							displayAnswer,
 							originalResponseText));
 				}
 			}
@@ -373,6 +387,8 @@ public class ReportService {
 			Instant approvedAt = null;
 			Instant releasedAt = null;
 			String notes = null;
+			String doctorVerdict = null;
+			String doctorVerifiedCategory = null;
 
 			if (report.getReportType() == ReportType.CLINICIAN_REVIEWED_REPORT) {
 				ClinicalReviewView review = reviewClient.getReviewByCase(caseView.id());
@@ -381,6 +397,48 @@ public class ReportService {
 					approvedAt = review.approvedAt();
 					releasedAt = review.releasedAt();
 					notes = review.currentNoteText();
+					doctorVerdict = review.doctorVerdict();
+					doctorVerifiedCategory = review.doctorVerifiedCategory();
+				}
+			}
+
+			// Extract AI prediction & 0-10 category ratings from immutable snapshot (available for BOTH unreviewed & reviewed PDFs)
+			JsonNode aiNode = root.path("aiPrediction");
+			String aiPredictedCategory = null;
+			Double aiConfidence = null;
+			String aiModelVersion = null;
+			String aiRationale = null;
+			Double asdRating = null;
+			Double adhdRating = null;
+			Double asdAdhdRating = null;
+			Double normalRating = null;
+			List<String> redFlagQuestionIds = new ArrayList<>();
+			List<String> topTriggerQuestionIds = new ArrayList<>();
+
+			if (!aiNode.isMissingNode() && !aiNode.isNull()) {
+				aiPredictedCategory = aiNode.path("predictedCategory").asText(null);
+				if (aiNode.has("confidence") && !aiNode.path("confidence").isNull()) {
+					aiConfidence = aiNode.path("confidence").asDouble();
+				}
+				aiModelVersion = aiNode.path("servedByModelTag").asText(null);
+				aiRationale = aiNode.path("rationale").asText(null);
+				if (aiNode.has("asdRating") && !aiNode.path("asdRating").isNull()) {
+					asdRating = aiNode.path("asdRating").asDouble();
+				}
+				if (aiNode.has("adhdRating") && !aiNode.path("adhdRating").isNull()) {
+					adhdRating = aiNode.path("adhdRating").asDouble();
+				}
+				if (aiNode.has("asdAdhdRating") && !aiNode.path("asdAdhdRating").isNull()) {
+					asdAdhdRating = aiNode.path("asdAdhdRating").asDouble();
+				}
+				if (aiNode.has("normalRating") && !aiNode.path("normalRating").isNull()) {
+					normalRating = aiNode.path("normalRating").asDouble();
+				}
+				if (aiNode.path("redFlagQuestionIds").isArray()) {
+					aiNode.path("redFlagQuestionIds").forEach(n -> redFlagQuestionIds.add(n.asText()));
+				}
+				if (aiNode.path("topTriggerQuestionIds").isArray()) {
+					aiNode.path("topTriggerQuestionIds").forEach(n -> topTriggerQuestionIds.add(n.asText()));
 				}
 			}
 
@@ -404,7 +462,20 @@ public class ReportService {
 					docRef,
 					approvedAt,
 					releasedAt,
-					notes);
+					notes,
+					aiPredictedCategory,
+					aiConfidence,
+					aiModelVersion,
+					aiRationale,
+					asdRating,
+					adhdRating,
+					asdAdhdRating,
+					normalRating,
+					doctorVerdict,
+					doctorVerifiedCategory,
+					redFlagQuestionIds,
+					topTriggerQuestionIds,
+					List.of());
 		} catch (Exception ex) {
 			throw new IllegalStateException("Failed to parse immutable assessment snapshot: " + ex.getMessage(), ex);
 		}

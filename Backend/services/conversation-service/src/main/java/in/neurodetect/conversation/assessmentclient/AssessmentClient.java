@@ -18,12 +18,22 @@ public interface AssessmentClient {
 	StartResult start(StartCommand command);
 	AssessmentView get(UUID assessmentId);
 	RoutingOutcome saveIntake(UUID assessmentId, IntakeCommand command);
+
+	default RoutingOutcome saveIntake(UUID assessmentId, IntakeCommand command, String language) {
+		return saveIntake(assessmentId, command);
+	}
+
 	RoutingOutcome currentQuestion(UUID assessmentId);
 
 	default RoutingOutcome currentQuestion(UUID assessmentId, String language) {
 		return currentQuestion(assessmentId);
 	}
+
 	AnswerResult submitAnswer(UUID assessmentId, AnswerCommand command);
+
+	default AnswerResult submitAnswer(UUID assessmentId, AnswerCommand command, String language) {
+		return submitAnswer(assessmentId, command);
+	}
 	AssessmentView pause(UUID assessmentId, VersionedCommand command);
 	RoutingOutcome resume(UUID assessmentId, VersionedCommand command);
 	ProgressResult progress(UUID assessmentId);

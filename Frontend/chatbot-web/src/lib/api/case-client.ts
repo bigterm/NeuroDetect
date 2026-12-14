@@ -17,6 +17,12 @@ export interface CaseSummary {
   createdAt: string;
   updatedAt: string;
   assignedDoctorName?: string | null;
+  aiPredictedCategory?: string | null;
+  aiConfidence?: number | null;
+  asdRating?: number | null;
+  adhdRating?: number | null;
+  asdAdhdRating?: number | null;
+  normalRating?: number | null;
 }
 
 export interface CaseStatusHistoryItem {

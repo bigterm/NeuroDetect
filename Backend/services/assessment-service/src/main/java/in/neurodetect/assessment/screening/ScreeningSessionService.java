@@ -62,6 +62,12 @@ public class ScreeningSessionService {
 	private final DoctorScreeningReviewRepository doctorReviewRepository;
 	private final IdentityAccessClient identityClient;
 
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	private in.neurodetect.assessment.questionbank.QuestionBankGateway questionBankGateway;
+
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	private in.neurodetect.assessment.ai.AiModelPredictionClient aiModelPredictionClient;
+
 	public ScreeningSessionService(
 			AssessmentRepository assessmentRepository,
 			AssessmentResponseRepository responseRepository,
@@ -405,6 +411,26 @@ public class ScreeningSessionService {
 			resultRepository.save(r);
 		});
 
+		// Forward Doctor CORRECT / OVERRIDE verdict to ai-model-service so it enters Admin's Qwen fine-tuning queue
+		if (aiModelPredictionClient != null && request.clinicalNotes() != null) {
+			String notes = request.clinicalNotes();
+			String verdict = notes.contains("AI_VERDICT: OVERRIDE") ? "OVERRIDE" : "CORRECT";
+			String aiPred = "NORMAL";
+			String docCat = "NORMAL";
+			var mPred = java.util.regex.Pattern.compile("AI_PREDICTED:\\s*([A-Z_]+)").matcher(notes);
+			if (mPred.find()) aiPred = mPred.group(1);
+			var mDoc = java.util.regex.Pattern.compile("DOCTOR_VERIFIED:\\s*([A-Z_]+)").matcher(notes);
+			if (mDoc.find()) docCat = mDoc.group(1);
+			aiModelPredictionClient.recordDoctorFeedback(
+					assessment.getId(),
+					assessment.getAgeMonths(),
+					aiPred,
+					null,
+					verdict,
+					docCat,
+					notes);
+		}
+
 		return getDoctorReviewDetail(sessionId);
 	}
 
@@ -457,12 +483,26 @@ public class ScreeningSessionService {
 	}
 
 	private ScreeningResponseDto toResponseDto(AssessmentResponse r) {
+		String promptText = null;
+		if (questionBankGateway != null && r.getQuestionId() != null && r.getQuestionnaireCode() != null) {
+			try {
+				var q = questionBankGateway.getQuestion(
+						new QuestionReference(r.getQuestionId(), r.getQuestionnaireCode(), r.getQuestionnaireVersion()),
+						"en");
+				if (q != null && q.text() != null && !q.text().isBlank()) {
+					promptText = q.text();
+				}
+			} catch (Exception ignored) {
+				// Leave null if question bank lookup fails
+			}
+		}
 		return new ScreeningResponseDto(
 				r.getId(),
 				r.getAssessmentId(),
 				r.getQuestionId(),
 				r.getQuestionnaireCode(),
 				r.getQuestionnaireVersion(),
+				promptText,
 				r.getAnswerStatus().name(),
 				r.getNormalizedAnswer(),
 				r.getOriginalResponseText(),

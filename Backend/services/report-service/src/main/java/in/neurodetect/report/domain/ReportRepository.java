@@ -13,5 +13,7 @@ public interface ReportRepository extends JpaRepository<ReportRecord, UUID> {
 
 	List<ReportRecord> findByCaseIdOrderByCreatedAtDesc(UUID caseId);
 
+	List<ReportRecord> findTop100ByOrderByCreatedAtDesc();
+
 	Optional<ReportRecord> findByReportReference(String reportReference);
 }

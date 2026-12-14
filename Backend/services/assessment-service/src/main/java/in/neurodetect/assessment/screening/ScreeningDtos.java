@@ -62,10 +62,25 @@ public class ScreeningDtos {
 			String questionId,
 			String questionnaireCode,
 			int questionnaireVersion,
+			String questionText,
 			String answerStatus,
 			String answerValue,
 			String originalResponseText,
-			Instant answeredAt) {}
+			Instant answeredAt) {
+		public ScreeningResponseDto(
+				UUID id,
+				UUID sessionId,
+				String questionId,
+				String questionnaireCode,
+				int questionnaireVersion,
+				String answerStatus,
+				String answerValue,
+				String originalResponseText,
+				Instant answeredAt) {
+			this(id, sessionId, questionId, questionnaireCode, questionnaireVersion, null,
+					answerStatus, answerValue, originalResponseText, answeredAt);
+		}
+	}
 
 	public record ScreeningResultDto(
 			UUID id,

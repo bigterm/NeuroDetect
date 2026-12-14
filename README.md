@@ -24,12 +24,8 @@ Spring Boot (Java) services backed by isolated PostgreSQL databases and Keycloak
 | `clinical-review-service` | `8087` | `clinical_review_db` | Doctor clinical review workflow and report release |
 | `notification-service` | `8088` | `notification_db` | Event-driven in-app notifications, SSE delivery, and preferences |
 | `messaging-service` | `8089` | `messaging_db` | Secure case-linked doctor–caregiver messaging and outbox events |
-
-### AI Services (`Backend/ai`)
-FastAPI (Python) services:
-- `casst-classifier` — Screening analysis service
-- `speech-to-text` — Local speech recognition for voice answers
-- `text-to-speech` — Local speech synthesis for reading questions aloud
+| `ai-model-service` | `8090` | `ai_model_db` | Live Ollama Qwen3 inference, thinking traces, dataset ingestion, and fine-tuning registry |
+| `voice-service` | `8091` | — | Local Whisper STT (`whisper-cli`) and multilingual TTS (English, Hindi, Hinglish) |
 
 ### Infrastructure (`Backend/infrastructure` & `compose.yaml`)
 - **PostgreSQL 16** (port `5432`) with multi-database initialization
