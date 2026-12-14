@@ -49,6 +49,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class ClinicalReviewService {
@@ -314,8 +316,22 @@ public class ClinicalReviewService {
 
 		recordAuditEvent(record.getId(), jwt.getSubject(), "APPROVE_REVIEW", comments);
 
-		// Trigger Report Service to generate CLINICIAN_REVIEWED_REPORT
-		reportClient.triggerReviewedReportGeneration(jwt.getTokenValue(), record.getCaseId(), record.getAssessmentId());
+		// Trigger Report Service AFTER transaction commits so report-service observes APPROVED status
+		String tokenValue = jwt.getTokenValue();
+		UUID approvedCaseId = record.getCaseId();
+		UUID approvedAssessmentId = record.getAssessmentId();
+		Runnable triggerReport = () -> reportClient.triggerReviewedReportGeneration(
+				tokenValue, approvedCaseId, approvedAssessmentId);
+		if (TransactionSynchronizationManager.isActualTransactionActive()) {
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+				@Override
+				public void afterCommit() {
+					triggerReport.run();
+				}
+			});
+		} else {
+			triggerReport.run();
+		}
 
 		// Non-blocking: forward doctor verify/override + before/after PDF refs to ai-model-service
 		if (aiModelFeedbackClient != null && request.doctorVerdict() != null) {

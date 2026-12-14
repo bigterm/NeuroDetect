@@ -21,9 +21,12 @@ export default function middleware(request: NextRequest): NextResponse {
   const roleClaim = request.cookies.get("nd_role")?.value ?? "";
   const pathname = request.nextUrl.pathname;
 
-  // If authenticated user hits /login → send to their dashboard
+  // If authenticated user hits /login → send to their dashboard (unless explicitly re-authenticating)
   if (pathname === "/login") {
-    if (sessionId) {
+    const forceLogin =
+      request.nextUrl.searchParams.has("expired") ||
+      request.nextUrl.searchParams.has("returnTo");
+    if (sessionId && !forceLogin) {
       const dest = ROLE_DEST[roleClaim] ?? "/admin/dashboard";
       return NextResponse.redirect(new URL(dest, request.url));
     }

@@ -50,7 +50,7 @@ public class QuestionBankClient {
 	public VersionedQuestionView getQuestion(String code, int version, String questionId, String language) {
 		try {
 			return restClient.get()
-					.uri("/api/v1/service/questions/{code}/versions/{version}/questions/{questionId}?language={language}",
+					.uri("/api/v1/service/questionnaires/{code}/versions/{version}/questions/{questionId}?language={language}",
 							code, version, questionId, language != null ? language : "en")
 					.header(SERVICE_KEY_HEADER, serviceKey)
 					.accept(MediaType.APPLICATION_JSON)

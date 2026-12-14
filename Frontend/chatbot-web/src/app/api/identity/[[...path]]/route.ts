@@ -16,6 +16,14 @@ function proxyError(
   message: string,
   correlationId: string,
 ) {
+  const headers = new Headers({
+    "Cache-Control": "no-store",
+    "X-Correlation-ID": correlationId,
+  });
+  if (status === 401 && code === "UNAUTHENTICATED") {
+    headers.append("Set-Cookie", "nd_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax");
+    headers.append("Set-Cookie", "nd_role=; Path=/; Max-Age=0; SameSite=Lax");
+  }
   return Response.json(
     {
       code,
@@ -24,13 +32,7 @@ function proxyError(
       correlationId,
       timestamp: new Date().toISOString(),
     },
-    {
-      status,
-      headers: {
-        "Cache-Control": "no-store",
-        "X-Correlation-ID": correlationId,
-      },
-    },
+    { status, headers },
   );
 }
 

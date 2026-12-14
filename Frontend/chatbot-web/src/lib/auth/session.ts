@@ -20,17 +20,25 @@ interface ServiceToken {
   expiresAt: number;
 }
 
-let serviceToken: ServiceToken | undefined;
-const inFlightRefreshes = new Map<string, Promise<(StoredSession & { sessionId: string }) | null>>();
+interface SessionGlobals {
+  __ndServiceToken?: ServiceToken;
+  __ndInFlightRefreshes?: Map<string, Promise<(StoredSession & { sessionId: string }) | null>>;
+}
+
+const sessionGlobals = globalThis as unknown as SessionGlobals;
+const inFlightRefreshes =
+  sessionGlobals.__ndInFlightRefreshes ??
+  (sessionGlobals.__ndInFlightRefreshes = new Map<string, Promise<(StoredSession & { sessionId: string }) | null>>());
 
 async function getServiceToken() {
-  if (serviceToken && serviceToken.expiresAt > Date.now() + 30_000) return serviceToken.token;
+  const existing = sessionGlobals.__ndServiceToken;
+  if (existing && existing.expiresAt > Date.now() + 30_000) return existing.token;
   const result = await oidc.clientCredentialsGrant(await serviceOidcConfig());
-  serviceToken = {
+  sessionGlobals.__ndServiceToken = {
     token: result.access_token,
     expiresAt: Date.now() + Math.max(30, result.expires_in ?? 60) * 1000,
   };
-  return serviceToken.token;
+  return sessionGlobals.__ndServiceToken.token;
 }
 
 async function vaultFetch(path: string, init?: RequestInit) {
@@ -136,6 +144,18 @@ export async function getSession(forceRefresh = false): Promise<(StoredSession &
               /invalid_grant|invalid_token|revoked|expired|unauthorized|bad request|400|401/i.test(err.message));
 
           if (isGrantRejection) {
+            // Re-check vault once in case a concurrent worker already rotated and saved a fresh token
+            try {
+              const retryVault = await vaultFetch(`/${encodeURIComponent(sessionId)}`);
+              if (retryVault.ok) {
+                const latest = (await retryVault.json()) as StoredSession;
+                if (new Date(latest.accessTokenExpiresAt).getTime() > Date.now() + 30_000) {
+                  return { ...latest, sessionId };
+                }
+              }
+            } catch {
+              // Fall through to cleanup
+            }
             deleteSession(sessionId).catch(() => {});
             return null;
           }
