@@ -32,6 +32,9 @@ Spring Boot (Java) services backed by isolated PostgreSQL databases and Keycloak
 - **Keycloak** (port `8080`) with preconfigured `neurodetect` realm
 - **Ollama** (port `11434`) for local LLM inference
 
+### Model Configuration (`models.env`)
+All LLM (Ollama / MLX LoRA), Speech-to-Text (Whisper EN/HI/Hinglish), and Text-to-Speech (EN/HI/Hinglish) model names and local paths live in a single root file: `models.env` (see `models.env.example`). Edit `models.env` and restart `./start.sh` to swap any model without changing code.
+
 ## Getting Started
 
 ### Prerequisites
