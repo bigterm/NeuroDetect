@@ -19,6 +19,10 @@ public interface AssessmentClient {
 	AssessmentView get(UUID assessmentId);
 	RoutingOutcome saveIntake(UUID assessmentId, IntakeCommand command);
 	RoutingOutcome currentQuestion(UUID assessmentId);
+
+	default RoutingOutcome currentQuestion(UUID assessmentId, String language) {
+		return currentQuestion(assessmentId);
+	}
 	AnswerResult submitAnswer(UUID assessmentId, AnswerCommand command);
 	AssessmentView pause(UUID assessmentId, VersionedCommand command);
 	RoutingOutcome resume(UUID assessmentId, VersionedCommand command);

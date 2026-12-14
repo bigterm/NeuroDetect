@@ -14,7 +14,13 @@ public class AdminQuestionDtos {
 			String englishLabel,
 			String hindiLabel,
 			String hinglishLabel,
-			int order) {}
+			int order,
+			String signalCategory,
+			int scoringWeight) {
+		public AdminOptionDto(String code, String englishLabel, String hindiLabel, String hinglishLabel, int order) {
+			this(code, englishLabel, hindiLabel, hinglishLabel, order, "CONTEXT_MEDICAL", 0);
+		}
+	}
 
 	public record AdminQuestionRow(
 			UUID id,
@@ -34,7 +40,15 @@ public class AdminQuestionDtos {
 			List<AdminOptionDto> options,
 			String status,
 			String clinicalReviewStatus,
-			Instant updatedAt) {}
+			Instant updatedAt,
+			int minAgeMonths,
+			int maxAgeMonths,
+			boolean differential,
+			boolean redFlag,
+			boolean medicalRuleOut,
+			String settingContext,
+			double informationWeight,
+			String exampleText) {}
 
 	public record AdminQuestionMetrics(
 			long totalQuestions,

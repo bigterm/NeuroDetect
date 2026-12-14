@@ -44,6 +44,9 @@ public class PdfReportGenerator {
 	private static final Color COLOR_ALERT_BG = new Color(255, 251, 235);   // #FFFBEB (Amber-50)
 	private static final Color COLOR_ALERT_BORDER = new Color(217, 119, 6); // #D97706 (Amber-600)
 	private static final Color COLOR_ALERT_TEXT = new Color(146, 64, 14);   // #92400E (Amber-800)
+	private static final Color COLOR_RED_BG = new Color(254, 242, 242);     // #FEF2F2
+	private static final Color COLOR_RED_BORDER = new Color(220, 38, 38);   // #DC2626
+	private static final Color COLOR_RED_TEXT = new Color(153, 27, 27);     // #991B1B
 
 	private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter
 			.ofPattern("yyyy-MM-dd HH:mm:ss 'UTC'")
@@ -108,7 +111,42 @@ public class PdfReportGenerator {
 			String clinicianReference,
 			Instant reviewApprovedAt,
 			Instant reviewReleasedAt,
-			String clinicianReviewNotes) {
+			String clinicianReviewNotes,
+			String aiPredictedCategory,
+			Double aiConfidence,
+			String doctorVerdict,
+			String doctorVerifiedCategory,
+			List<String> redFlagQuestionIds,
+			List<String> topTriggerQuestionIds,
+			List<String> caregiverHomeTips) {
+
+		public ReportGenerationData(
+				String reportReference,
+				String caseReference,
+				UUID assessmentId,
+				String submissionReference,
+				String childDisplayName,
+				Integer ageMonths,
+				String district,
+				Integer firstConcernAgeMonths,
+				List<String> presentingConcerns,
+				Map<String, Integer> questionnaireVersions,
+				Instant assessmentCreatedAt,
+				Instant submittedAt,
+				Instant generatedAt,
+				String language,
+				List<QuestionAnswerItem> items,
+				in.neurodetect.report.domain.ReportType reportType,
+				String clinicianReference,
+				Instant reviewApprovedAt,
+				Instant reviewReleasedAt,
+				String clinicianReviewNotes) {
+			this(reportReference, caseReference, assessmentId, submissionReference, childDisplayName,
+					ageMonths, district, firstConcernAgeMonths, presentingConcerns, questionnaireVersions,
+					assessmentCreatedAt, submittedAt, generatedAt, language, items,
+					reportType, clinicianReference, reviewApprovedAt, reviewReleasedAt, clinicianReviewNotes,
+					null, null, null, null, List.of(), List.of(), List.of());
+		}
 
 		public ReportGenerationData(
 				String reportReference,
@@ -129,7 +167,8 @@ public class PdfReportGenerator {
 			this(reportReference, caseReference, assessmentId, submissionReference, childDisplayName,
 					ageMonths, district, firstConcernAgeMonths, presentingConcerns, questionnaireVersions,
 					assessmentCreatedAt, submittedAt, generatedAt, language, items,
-					in.neurodetect.report.domain.ReportType.UNREVIEWED_ASSESSMENT_SUMMARY, null, null, null, null);
+					in.neurodetect.report.domain.ReportType.UNREVIEWED_ASSESSMENT_SUMMARY, null, null, null, null,
+					null, null, null, null, List.of(), List.of(), List.of());
 		}
 	}
 
@@ -192,6 +231,65 @@ public class PdfReportGenerator {
 			discCell.addElement(discText);
 			disclaimerTable.addCell(discCell);
 			document.add(disclaimerTable);
+
+			// 2b. Urgent Clinical Red-Flag Banner (seizures, regression, safety risks)
+			if (data.redFlagQuestionIds() != null && !data.redFlagQuestionIds().isEmpty()) {
+				PdfPTable redTable = new PdfPTable(1);
+				redTable.setWidthPercentage(100f);
+				redTable.setSpacingAfter(12f);
+				PdfPCell redCell = new PdfPCell();
+				redCell.setBackgroundColor(COLOR_RED_BG);
+				redCell.setBorderColor(COLOR_RED_BORDER);
+				redCell.setBorderWidth(1.2f);
+				redCell.setPadding(8f);
+				Paragraph redHdr = new Paragraph("URGENT CLINICAL RED-FLAG INDICATORS (" + data.redFlagQuestionIds().size() + ")",
+						getFont(Font.BOLD, 9.5f, COLOR_RED_TEXT));
+				redHdr.setSpacingAfter(2f);
+				redCell.addElement(redHdr);
+				redCell.addElement(new Paragraph(
+						"Priority clinician attention advised. Caregiver flagged safety or developmental regression items: "
+								+ String.join(", ", data.redFlagQuestionIds()),
+						getFont(Font.NORMAL, 8.5f, COLOR_RED_TEXT)));
+				redTable.addCell(redCell);
+				document.add(redTable);
+			}
+
+			// 2c. Preliminary AI Screening & Doctor Verification Summary (Before / After Override)
+			if (data.aiPredictedCategory() != null && !data.aiPredictedCategory().isBlank()) {
+				PdfPTable aiTable = new PdfPTable(4);
+				aiTable.setWidthPercentage(100f);
+				aiTable.setWidths(new float[] { 24f, 26f, 24f, 26f });
+				aiTable.setSpacingAfter(12f);
+				String confText = data.aiConfidence() != null ? Math.round(data.aiConfidence() * 100.0) + "%" : "—";
+				addMetaRow(aiTable, "AI Preliminary Signal:", data.aiPredictedCategory() + " (" + confText + ")",
+						"Doctor Verdict:", data.doctorVerdict() != null ? data.doctorVerdict() : "PENDING_REVIEW");
+				if (data.doctorVerifiedCategory() != null && !data.doctorVerifiedCategory().isBlank()) {
+					addMetaRow(aiTable, "Doctor Verified Category:", data.doctorVerifiedCategory(),
+							"Top Trigger Items:", data.topTriggerQuestionIds() != null && !data.topTriggerQuestionIds().isEmpty()
+									? String.join(", ", data.topTriggerQuestionIds()) : "—");
+				}
+				document.add(aiTable);
+			}
+
+			// 2d. Doctor-Approved Caregiver Home Support Tips (when present on reviewed reports)
+			if (isReviewed && data.caregiverHomeTips() != null && !data.caregiverHomeTips().isEmpty()) {
+				PdfPTable tipsTable = new PdfPTable(1);
+				tipsTable.setWidthPercentage(100f);
+				tipsTable.setSpacingAfter(12f);
+				PdfPCell tipsCell = new PdfPCell();
+				tipsCell.setBackgroundColor(COLOR_BG_LIGHT);
+				tipsCell.setBorderColor(COLOR_BORDER);
+				tipsCell.setBorderWidth(1f);
+				tipsCell.setPadding(8f);
+				Paragraph tipsHdr = new Paragraph("Caregiver Support & Home Guidance (Non-Diagnostic)", getFont(Font.BOLD, 9.5f, COLOR_PRIMARY));
+				tipsHdr.setSpacingAfter(3f);
+				tipsCell.addElement(tipsHdr);
+				for (String tip : data.caregiverHomeTips()) {
+					tipsCell.addElement(new Paragraph("• " + tip, getFont(Font.NORMAL, 8.5f, COLOR_MUTED)));
+				}
+				tipsTable.addCell(tipsCell);
+				document.add(tipsTable);
+			}
 
 			// 3. Metadata Table (2-column key-value)
 			PdfPTable metaTable = new PdfPTable(4);

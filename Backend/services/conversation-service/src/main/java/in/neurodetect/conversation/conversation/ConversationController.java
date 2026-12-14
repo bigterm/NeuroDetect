@@ -11,6 +11,7 @@ import in.neurodetect.conversation.conversation.ConversationApiModels.MessagePag
 import in.neurodetect.conversation.conversation.ConversationApiModels.MessageRequest;
 import in.neurodetect.conversation.conversation.ConversationApiModels.ProgressResponse;
 import in.neurodetect.conversation.conversation.ConversationApiModels.StartConversationRequest;
+import in.neurodetect.conversation.conversation.ConversationApiModels.UpdatePreferencesRequest;
 import in.neurodetect.conversation.transcription.TranscriptionApiModels.TranscriptionResponse;
 import in.neurodetect.conversation.transcription.TranscriptionService;
 import in.neurodetect.conversation.synthesis.QuestionAudioService;
@@ -21,6 +22,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -84,6 +86,13 @@ public class ConversationController {
 	@GetMapping("/{conversationId}/current")
 	ConversationResponse current(@PathVariable UUID conversationId) {
 		return conversationService.current(conversationId);
+	}
+
+	@PatchMapping("/{conversationId}/preferences")
+	ConversationResponse updatePreferences(
+			@PathVariable UUID conversationId,
+			@Valid @RequestBody UpdatePreferencesRequest request) {
+		return conversationService.updatePreferences(conversationId, request);
 	}
 
 	@PostMapping("/{conversationId}/messages")

@@ -35,6 +35,10 @@ public class Conversation {
 	@Column(name = "preferred_language", nullable = false, length = 12)
 	private String preferredLanguage;
 
+	@Enumerated(EnumType.STRING)
+	@Column(name = "interaction_mode", nullable = false, length = 20)
+	private InteractionMode interactionMode = InteractionMode.TEXT_AND_AUDIO;
+
 	@Column(name = "assessment_status", length = 40)
 	private String assessmentStatus;
 
@@ -82,14 +86,33 @@ public class Conversation {
 	}
 
 	public static Conversation initializing(UUID participantReference, String language, Instant now) {
+		return initializing(participantReference, language, InteractionMode.TEXT_AND_AUDIO, now);
+	}
+
+	public static Conversation initializing(
+			UUID participantReference,
+			String language,
+			InteractionMode interactionMode,
+			Instant now) {
 		Conversation conversation = new Conversation();
 		conversation.id = UUID.randomUUID();
 		conversation.participantReference = participantReference;
 		conversation.status = ConversationStatus.INITIALIZING;
 		conversation.preferredLanguage = language;
+		conversation.interactionMode = interactionMode != null ? interactionMode : InteractionMode.TEXT_AND_AUDIO;
 		conversation.createdAt = now;
 		conversation.updatedAt = now;
 		return conversation;
+	}
+
+	public void updatePreferences(String language, InteractionMode mode, Instant now) {
+		if (language != null && !language.isBlank()) {
+			this.preferredLanguage = language;
+		}
+		if (mode != null) {
+			this.interactionMode = mode;
+		}
+		this.updatedAt = now;
 	}
 
 	public void beginInteraction(UUID interactionId, Instant now) {
@@ -204,6 +227,9 @@ public class Conversation {
 	public UUID getParticipantReference() { return participantReference; }
 	public ConversationStatus getStatus() { return status; }
 	public String getPreferredLanguage() { return preferredLanguage; }
+	public InteractionMode getInteractionMode() {
+		return interactionMode != null ? interactionMode : InteractionMode.TEXT_AND_AUDIO;
+	}
 	public String getAssessmentStatus() { return assessmentStatus; }
 	public Long getAssessmentVersion() { return assessmentVersion; }
 	public Integer getDraftAgeMonths() { return draftAgeMonths; }

@@ -624,7 +624,7 @@ export default function AdminQuestionnairesPage() {
                 TOTAL INSTRUMENTS
               </span>
               <span className="admin-badge admin-badge-neutral text-[9px] font-mono tracking-wider">
-                323 ITEMS
+                {totalCount} ITEMS
               </span>
             </div>
             <div className="admin-stat-value text-xl sm:text-2xl mt-1 font-mono font-bold text-[var(--admin-text-primary)]">
@@ -655,7 +655,7 @@ export default function AdminQuestionnairesPage() {
               {asdCount}
             </div>
             <div className="admin-stat-sub text-[10px] text-[var(--admin-text-secondary)] mt-0.5 truncate">
-              ASD-001 to ASD-155
+              ASD-001 to ASD-{String(asdCount).padStart(3, "0")}
             </div>
           </div>
           <div className="pt-1.5 border-t border-[var(--admin-border-subtle)] flex items-center justify-between text-[10px] text-[var(--admin-text-muted)] font-mono">
@@ -679,7 +679,7 @@ export default function AdminQuestionnairesPage() {
               {adhdCount}
             </div>
             <div className="admin-stat-sub text-[10px] text-[var(--admin-text-secondary)] mt-0.5 truncate">
-              ADHD-001 to ADHD-108
+              ADHD-001 to ADHD-{String(adhdCount).padStart(3, "0")}
             </div>
           </div>
           <div className="pt-1.5 border-t border-[var(--admin-border-subtle)] flex items-center justify-between text-[10px] text-[var(--admin-text-muted)] font-mono">
@@ -703,7 +703,7 @@ export default function AdminQuestionnairesPage() {
               {commonCount}
             </div>
             <div className="admin-stat-sub text-[10px] text-[var(--admin-text-secondary)] mt-0.5 truncate">
-              COM-001 to COM-060
+              COM-001 to COM-{String(commonCount).padStart(3, "0")}
             </div>
           </div>
           <div className="pt-1.5 border-t border-[var(--admin-border-subtle)] flex items-center justify-between text-[10px] text-[var(--admin-text-muted)] font-mono">

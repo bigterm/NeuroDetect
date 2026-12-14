@@ -94,7 +94,16 @@ public class RestAssessmentClient implements AssessmentClient {
 
 	@Override
 	public RoutingOutcome currentQuestion(UUID assessmentId) {
-		return execute(() -> headers(restClient.get().uri("/api/v1/assessments/{id}/current-question", assessmentId))
+		return currentQuestion(assessmentId, "en");
+	}
+
+	@Override
+	public RoutingOutcome currentQuestion(UUID assessmentId, String language) {
+		String safeLang = (language == null || language.isBlank()) ? "en" : language;
+		return execute(() -> headers(restClient.get().uri(uriBuilder -> uriBuilder
+				.path("/api/v1/assessments/{id}/current-question")
+				.queryParam("language", safeLang)
+				.build(assessmentId)))
 				.retrieve().body(RoutingOutcome.class));
 	}
 

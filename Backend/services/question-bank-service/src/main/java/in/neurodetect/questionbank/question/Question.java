@@ -75,6 +75,30 @@ public class Question {
 	@Column(name = "canonical_alias", length = 64)
 	private String canonicalAlias;
 
+	@Column(name = "min_age_months", nullable = false)
+	private int minAgeMonths = 18;
+
+	@Column(name = "max_age_months", nullable = false)
+	private int maxAgeMonths = 216;
+
+	@Column(name = "is_differential", nullable = false)
+	private boolean differential = false;
+
+	@Column(name = "is_red_flag", nullable = false)
+	private boolean redFlag = false;
+
+	@Column(name = "is_medical_rule_out", nullable = false)
+	private boolean medicalRuleOut = false;
+
+	@Column(name = "setting_context", nullable = false, length = 30)
+	private String settingContext = "GENERAL";
+
+	@Column(name = "information_weight", nullable = false)
+	private double informationWeight = 1.0;
+
+	@Column(name = "duplicate_of_canonical_id", length = 64)
+	private String duplicateOfCanonicalId;
+
 	@Enumerated(EnumType.STRING)
 	@Column(name = "clinical_review_status", nullable = false, length = 30)
 	private ClinicalReviewStatus clinicalReviewStatus;
@@ -273,5 +297,69 @@ public class Question {
 
 	public Instant getCreatedAt() {
 		return createdAt;
+	}
+
+	public int getMinAgeMonths() {
+		return minAgeMonths;
+	}
+
+	public void setMinAgeMonths(int minAgeMonths) {
+		this.minAgeMonths = minAgeMonths;
+	}
+
+	public int getMaxAgeMonths() {
+		return maxAgeMonths;
+	}
+
+	public void setMaxAgeMonths(int maxAgeMonths) {
+		this.maxAgeMonths = maxAgeMonths;
+	}
+
+	public boolean isDifferential() {
+		return differential;
+	}
+
+	public void setDifferential(boolean differential) {
+		this.differential = differential;
+	}
+
+	public boolean isRedFlag() {
+		return redFlag;
+	}
+
+	public void setRedFlag(boolean redFlag) {
+		this.redFlag = redFlag;
+	}
+
+	public boolean isMedicalRuleOut() {
+		return medicalRuleOut;
+	}
+
+	public void setMedicalRuleOut(boolean medicalRuleOut) {
+		this.medicalRuleOut = medicalRuleOut;
+	}
+
+	public String getSettingContext() {
+		return settingContext != null ? settingContext : "GENERAL";
+	}
+
+	public void setSettingContext(String settingContext) {
+		this.settingContext = settingContext != null ? settingContext : "GENERAL";
+	}
+
+	public double getInformationWeight() {
+		return informationWeight;
+	}
+
+	public void setInformationWeight(double informationWeight) {
+		this.informationWeight = informationWeight;
+	}
+
+	public String getDuplicateOfCanonicalId() {
+		return duplicateOfCanonicalId;
+	}
+
+	public void setDuplicateOfCanonicalId(String duplicateOfCanonicalId) {
+		this.duplicateOfCanonicalId = duplicateOfCanonicalId;
 	}
 }

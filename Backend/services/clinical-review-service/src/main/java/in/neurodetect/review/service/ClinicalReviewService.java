@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+import in.neurodetect.review.client.AiModelFeedbackClient;
 import in.neurodetect.review.client.AssessmentServiceClient;
 import in.neurodetect.review.client.AssessmentServiceClient.AssessmentView;
 import in.neurodetect.review.client.CaseServiceClient;
@@ -64,6 +65,9 @@ public class ClinicalReviewService {
 	private final ReportServiceClient reportClient;
 	@Autowired(required = false)
 	private NotificationEventClient notificationClient;
+
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	private AiModelFeedbackClient aiModelFeedbackClient;
 
 	public ClinicalReviewService(
 			ClinicalReviewRepository reviewRepository,
@@ -312,6 +316,31 @@ public class ClinicalReviewService {
 
 		// Trigger Report Service to generate CLINICIAN_REVIEWED_REPORT
 		reportClient.triggerReviewedReportGeneration(jwt.getTokenValue(), record.getCaseId(), record.getAssessmentId());
+
+		// Non-blocking: forward doctor verify/override + before/after PDF refs to ai-model-service
+		if (aiModelFeedbackClient != null && request.doctorVerdict() != null) {
+			String beforeRef = request.beforePdfRef() != null
+					? request.beforePdfRef()
+					: "/api/reports/case/" + record.getCaseId() + "/preliminary";
+			String afterRef = request.afterPdfRef() != null
+					? request.afterPdfRef()
+					: "/api/reports/case/" + record.getCaseId() + "/verified";
+			aiModelFeedbackClient.sendDoctorFeedback(
+					record.getAssessmentId(),
+					record.getCaseId(),
+					null,
+					"en",
+					request.aiPredictedCategory(),
+					request.aiConfidence(),
+					request.doctorVerdict(),
+					request.doctorVerifiedCategory(),
+					comments,
+					request.topTriggerQuestionIds() != null ? request.topTriggerQuestionIds() : List.of(),
+					request.redFlagQuestionIds() != null ? request.redFlagQuestionIds() : List.of(),
+					beforeRef,
+					afterRef,
+					Boolean.TRUE.equals(request.trainingConsentGranted()));
+		}
 
 		return toDetail(record, jwt.getSubject(), role);
 	}

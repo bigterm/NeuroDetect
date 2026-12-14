@@ -39,3 +39,4 @@ storage/
 scripts/
 start.sh
 stop.sh
+AGENTS.md

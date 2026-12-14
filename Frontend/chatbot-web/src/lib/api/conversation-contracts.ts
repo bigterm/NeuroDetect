@@ -7,6 +7,7 @@ import type {
   ConversationStatus,
   ConversationSummary,
   DomainProgress,
+  InteractionMode,
   MessagePage,
   MessageRole,
   MessageType,
@@ -128,6 +129,13 @@ function parseOption(value: unknown, path: string): QuestionOption {
   };
 }
 
+function parseInteractionMode(value: unknown): InteractionMode {
+  if (value === "TEXT_ONLY" || value === "AUDIO_ONLY" || value === "TEXT_AND_AUDIO") {
+    return value;
+  }
+  return "TEXT_AND_AUDIO";
+}
+
 function parseQuestion(value: unknown, path = "question"): Question {
   const data = record(value, path);
   return {
@@ -137,6 +145,8 @@ function parseQuestion(value: unknown, path = "question"): Question {
     responseFormat: nonEmptyString(data.responseFormat, `${path}.responseFormat`),
     options: array(data.options, `${path}.options`, parseOption),
     contentStatus: nonEmptyString(data.contentStatus, `${path}.contentStatus`),
+    voiceReadableText: nullableString(data.voiceReadableText, `${path}.voiceReadableText`),
+    exampleText: nullableString(data.exampleText, `${path}.exampleText`),
   };
 }
 
@@ -167,6 +177,7 @@ export function parseConversationResponse(value: unknown): ConversationResponse 
     ),
     assessmentStatus: nonEmptyString(data.assessmentStatus, "response.assessmentStatus"),
     language: nonEmptyString(data.language, "response.language"),
+    interactionMode: parseInteractionMode(data.interactionMode),
     nextAction: oneOf(data.nextAction, nextActions, "response.nextAction"),
     message:
       data.message === null || data.message === undefined
@@ -202,6 +213,7 @@ export function parseConversationSummary(value: unknown): ConversationSummary {
     ),
     assessmentStatus: nonEmptyString(data.assessmentStatus, "summary.assessmentStatus"),
     language: nonEmptyString(data.language, "summary.language"),
+    interactionMode: parseInteractionMode(data.interactionMode),
     assessmentVersion: number(data.assessmentVersion, "summary.assessmentVersion"),
     submissionReference: nullableString(
       data.submissionReference,

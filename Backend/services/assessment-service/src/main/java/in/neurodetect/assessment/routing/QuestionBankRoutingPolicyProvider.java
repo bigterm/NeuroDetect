@@ -7,9 +7,12 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import in.neurodetect.assessment.assessment.PresentingConcern;
+import in.neurodetect.assessment.questionbank.AdaptivePoolQuestion;
 import in.neurodetect.assessment.questionbank.PublishedQuestion;
+import in.neurodetect.assessment.questionbank.InvalidQuestionContentException;
 import in.neurodetect.assessment.questionbank.PublishedQuestionnaire;
 import in.neurodetect.assessment.questionbank.QuestionBankGateway;
+import in.neurodetect.assessment.questionbank.QuestionBankUnavailableException;
 import in.neurodetect.assessment.questionbank.QuestionContent;
 import in.neurodetect.assessment.questionbank.QuestionOption;
 import org.springframework.context.annotation.Profile;
@@ -47,12 +50,17 @@ public class QuestionBankRoutingPolicyProvider implements RoutingPolicyProvider 
 	@Override
 	public RoutingPolicy currentPolicy(String requestedQuestionnaireCode) {
 		String questionnaireCode = normalizeQuestionnaireCode(requestedQuestionnaireCode);
-		int publishedVersion = questionBankGateway.listPublishedQuestionnaires().stream()
-				.filter(item -> questionnaireCode.equals(item.code()))
-				.mapToInt(PublishedQuestionnaire::publishedVersion)
-				.findFirst()
-				.orElseThrow(() -> new RoutingPolicyUnavailableException(
-						"The selected questionnaire does not have a published version"));
+		int publishedVersion;
+		try {
+			publishedVersion = questionBankGateway.listPublishedQuestionnaires().stream()
+					.filter(item -> questionnaireCode.equals(item.code()))
+					.mapToInt(PublishedQuestionnaire::publishedVersion)
+					.findFirst()
+					.orElseThrow(() -> new RoutingPolicyUnavailableException(
+							"The selected questionnaire does not have a published version"));
+		} catch (InvalidQuestionContentException | QuestionBankUnavailableException ex) {
+			throw new RoutingPolicyUnavailableException("Routing policy unavailable from Question Bank: " + ex.getMessage());
+		}
 		return policy(questionnaireCode, publishedVersion);
 	}
 
@@ -80,6 +88,23 @@ public class QuestionBankRoutingPolicyProvider implements RoutingPolicyProvider 
 	}
 
 	private List<PolicyQuestion> buildQuestions(String questionnaireCode, int questionnaireVersion) {
+		// Use the full 733-question v2 adaptive pool when available on the live Question Bank
+		List<AdaptivePoolQuestion> adaptivePool = questionBankGateway.listAdaptivePool("en", null);
+		if (adaptivePool != null && !adaptivePool.isEmpty()) {
+			List<AdaptivePoolQuestion> matching = adaptivePool.stream()
+					.filter(q -> q.version() == questionnaireVersion
+							|| ("CASST_COMBINED_PARENT".equals(questionnaireCode) && q.version() >= 2))
+					.filter(q -> "CASST_COMBINED_PARENT".equals(questionnaireCode)
+							|| questionnaireCode.equals(q.questionnaireCode())
+							|| q.differential())
+					.toList();
+			if (!matching.isEmpty()) {
+				return matching.stream()
+						.map(this::buildAdaptiveQuestion)
+						.toList();
+			}
+		}
+
 		List<PublishedQuestion> publishedQuestions = questionBankGateway.listPublishedQuestions(
 				questionnaireCode, questionnaireVersion, SCREENING_QUESTION_COUNT);
 		if (publishedQuestions.isEmpty()) {
@@ -90,6 +115,46 @@ public class QuestionBankRoutingPolicyProvider implements RoutingPolicyProvider 
 				.sorted(java.util.Comparator.comparingInt(PublishedQuestion::displayOrder))
 				.map(question -> buildQuestion(questionnaireCode, questionnaireVersion, question))
 				.toList();
+	}
+
+	private PolicyQuestion buildAdaptiveQuestion(AdaptivePoolQuestion item) {
+		QuestionReference reference = new QuestionReference(
+				item.questionId(), item.questionnaireCode(), item.version());
+		Set<String> optionCodes = item.options().stream()
+				.map(AdaptivePoolQuestion.AdaptivePoolOption::code)
+				.map(code -> code.toUpperCase(Locale.ROOT))
+				.collect(java.util.stream.Collectors.toUnmodifiableSet());
+		Map<String, String> optionSignals = item.options().stream()
+				.collect(java.util.stream.Collectors.toUnmodifiableMap(
+						o -> o.code().toUpperCase(Locale.ROOT),
+						AdaptivePoolQuestion.AdaptivePoolOption::signalCategory,
+						(a, b) -> a));
+		DomainCode domain = domainFor(item.primaryDomain(), item.questionnaireCode());
+		AdaptiveMetadata meta = new AdaptiveMetadata(
+				item.category(),
+				item.primaryDomain(),
+				item.differential(),
+				item.redFlag(),
+				item.medicalRuleOut(),
+				item.settingContext(),
+				item.informationWeight(),
+				optionSignals);
+		return new PolicyQuestion(
+				reference,
+				domain,
+				item.displayOrder(),
+				item.differential() || item.redFlag(),
+				false,
+				item.minAgeMonths(),
+				item.maxAgeMonths(),
+				concernsFor(domain),
+				Map.of(),
+				new ResponseSchema(
+						item.responseFormat() != null ? item.responseFormat() : "SINGLE_CHOICE",
+						optionCodes.isEmpty() ? Set.of("YES", "NO", "NOT_SURE", "NOT_APPLICABLE") : optionCodes,
+						false),
+				"NEURODETECT_V2_ADAPTIVE_CAT",
+				meta);
 	}
 
 	private PolicyQuestion buildQuestion(

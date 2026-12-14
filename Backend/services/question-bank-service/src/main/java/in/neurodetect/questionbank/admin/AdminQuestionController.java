@@ -10,6 +10,7 @@ import in.neurodetect.questionbank.admin.AdminQuestionDtos.AdminQuestionRow;
 import in.neurodetect.questionbank.admin.AdminQuestionDtos.CreateAdminQuestionRequest;
 import in.neurodetect.questionbank.admin.AdminQuestionDtos.ExportPdfRequest;
 import in.neurodetect.questionbank.admin.AdminQuestionDtos.UpdateAdminQuestionRequest;
+import in.neurodetect.questionbank.importer.MultilingualV2DatasetImporter;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -28,9 +29,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminQuestionController {
 
 	private final AdminQuestionService adminQuestionService;
+	private final MultilingualV2DatasetImporter v2DatasetImporter;
 
-	public AdminQuestionController(AdminQuestionService adminQuestionService) {
+	public AdminQuestionController(
+			AdminQuestionService adminQuestionService,
+			MultilingualV2DatasetImporter v2DatasetImporter) {
 		this.adminQuestionService = adminQuestionService;
+		this.v2DatasetImporter = v2DatasetImporter;
 	}
 
 	@GetMapping
@@ -116,5 +121,11 @@ public class AdminQuestionController {
 		String language = request != null ? request.language() : "en";
 		String status = request != null ? request.status() : null;
 		return adminQuestionService.exportQuestions(category, language, status);
+	}
+
+	@PostMapping("/import-v2")
+	@PreAuthorize("hasRole('ADMIN')")
+	public ResponseEntity<MultilingualV2DatasetImporter.V2ImportReport> importV2Dataset() {
+		return ResponseEntity.ok(v2DatasetImporter.importBundledDataset());
 	}
 }

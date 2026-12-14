@@ -61,6 +61,8 @@ async function proxy(request: NextRequest, context: RouteContext): Promise<Respo
   if (path.length > 0) {
     if (path[0] === "doctor") {
       upstreamPath = `/api/v1/${path.map(encodeURIComponent).join("/")}`;
+    } else if (path[0] === "assessments") {
+      upstreamPath = `/api/v1/${path.map(encodeURIComponent).join("/")}`;
     } else {
       upstreamPath = `/api/v1/screenings/${path.map(encodeURIComponent).join("/")}`;
     }

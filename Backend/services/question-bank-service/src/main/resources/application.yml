@@ -28,6 +28,8 @@ neurodetect:
 
 question-bank:
   service-key: ${QUESTION_BANK_SERVICE_KEY:question-bank-internal-secret-2026}
+  dataset-v2:
+    auto-seed: ${QUESTION_BANK_AUTO_SEED_V2:true}
 
 server:
   port: ${QUESTION_BANK_PORT:8081}

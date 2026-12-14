@@ -10,8 +10,12 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -56,13 +60,24 @@ public class AssessmentServiceClient {
 			String snapshotSha256,
 			Instant createdAt) {}
 
+	private String currentBearerToken() {
+		Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+		if (auth instanceof JwtAuthenticationToken jwtAuth && jwtAuth.getToken() != null) {
+			return "Bearer " + jwtAuth.getToken().getTokenValue();
+		}
+		return null;
+	}
+
 	public AssessmentView getAssessment(UUID assessmentId) {
 		try {
-			return restClient.get()
+			var req = restClient.get()
 					.uri("/api/v1/assessments/{assessmentId}", assessmentId)
-					.accept(MediaType.APPLICATION_JSON)
-					.retrieve()
-					.body(AssessmentView.class);
+					.accept(MediaType.APPLICATION_JSON);
+			String bearer = currentBearerToken();
+			if (bearer != null) {
+				req = req.header(HttpHeaders.AUTHORIZATION, bearer);
+			}
+			return req.retrieve().body(AssessmentView.class);
 		} catch (Exception ex) {
 			log.warn("Failed to fetch assessment {}: {}", assessmentId, ex.getMessage());
 			return null;
@@ -71,11 +86,14 @@ public class AssessmentServiceClient {
 
 	public AssessmentSnapshotView getSnapshot(UUID assessmentId) {
 		try {
-			return restClient.get()
+			var req = restClient.get()
 					.uri("/api/v1/assessments/{assessmentId}/snapshot", assessmentId)
-					.accept(MediaType.APPLICATION_JSON)
-					.retrieve()
-					.body(AssessmentSnapshotView.class);
+					.accept(MediaType.APPLICATION_JSON);
+			String bearer = currentBearerToken();
+			if (bearer != null) {
+				req = req.header(HttpHeaders.AUTHORIZATION, bearer);
+			}
+			return req.retrieve().body(AssessmentSnapshotView.class);
 		} catch (Exception ex) {
 			log.warn("Failed to fetch assessment snapshot {}: {}", assessmentId, ex.getMessage());
 			return null;

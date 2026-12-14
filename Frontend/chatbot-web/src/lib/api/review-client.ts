@@ -64,6 +64,15 @@ export interface SubmitReviewInput {
 export interface ApproveReviewInput {
   comments?: string;
   expectedVersion?: number;
+  aiPredictedCategory?: string;
+  aiConfidence?: number;
+  doctorVerdict?: "CORRECT" | "OVERRIDE";
+  doctorVerifiedCategory?: string;
+  trainingConsentGranted?: boolean;
+  beforePdfRef?: string;
+  afterPdfRef?: string;
+  topTriggerQuestionIds?: string[];
+  redFlagQuestionIds?: string[];
 }
 
 export interface ReturnReviewInput {

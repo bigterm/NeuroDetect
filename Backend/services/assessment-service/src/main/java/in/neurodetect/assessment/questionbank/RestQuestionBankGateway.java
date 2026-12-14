@@ -42,6 +42,7 @@ public class RestQuestionBankGateway implements QuestionBankGateway {
 	private final boolean allowSyntheticContent;
 	private final ObjectMapper objectMapper;
 	private final ConcurrentMap<QuestionContentKey, QuestionContent> questionContentCache = new ConcurrentHashMap<>();
+	private final ConcurrentMap<String, List<AdaptivePoolQuestion>> adaptivePoolCache = new ConcurrentHashMap<>();
 
 	@Autowired
 	public RestQuestionBankGateway(
@@ -149,6 +150,41 @@ public class RestQuestionBankGateway implements QuestionBankGateway {
 				ignored -> loadQuestion(reference, requestedLanguage));
 	}
 
+	@Override
+	public List<AdaptivePoolQuestion> listAdaptivePool(String language, Integer ageMonths) {
+		if (allowSyntheticContent) {
+			return List.of();
+		}
+		String lang = (language == null || language.isBlank()) ? "en" : language;
+		String cacheKey = lang + ":" + (ageMonths == null ? "ALL" : ageMonths);
+		return adaptivePoolCache.computeIfAbsent(cacheKey, ignored -> fetchAdaptivePool(lang, ageMonths));
+	}
+
+	private List<AdaptivePoolQuestion> fetchAdaptivePool(String language, Integer ageMonths) {
+		try {
+			AdaptivePoolApiResponse response = withServiceHeaders(restClient.get()
+					.uri(uriBuilder -> {
+						var b = uriBuilder
+								.path("/api/v1/service/questionnaires/adaptive-pool")
+								.queryParam("language", language)
+								.queryParam("includeDuplicates", false);
+						if (ageMonths != null) {
+							b.queryParam("ageMonths", ageMonths);
+						}
+						return b.build();
+					}))
+					.retrieve()
+					.body(AdaptivePoolApiResponse.class);
+			if (response == null || response.questions() == null) {
+				return List.of();
+			}
+			return response.questions();
+		}
+		catch (RestClientException exception) {
+			return List.of();
+		}
+	}
+
 	private QuestionContent loadQuestion(QuestionReference reference, String language) {
 		try {
 			QuestionApiResponse response = withServiceHeaders(restClient.get()
@@ -170,7 +206,9 @@ public class RestQuestionBankGateway implements QuestionBankGateway {
 					response.options().stream()
 							.map(option -> new QuestionOption(option.code(), option.label()))
 							.toList(),
-					response.contentStatus());
+					response.contentStatus(),
+					response.voiceReadableText() != null ? response.voiceReadableText() : response.text(),
+					response.exampleText());
 		}
 		catch (HttpStatusCodeException exception) {
 			throw mapHttpFailure(exception, "QUESTION_NOT_FOUND");
@@ -373,7 +411,17 @@ public class RestQuestionBankGateway implements QuestionBankGateway {
 			String responseFormat,
 			List<QuestionOptionApiResponse> options,
 			String contentStatus,
-			String clinicalReviewStatus) {
+			String clinicalReviewStatus,
+			String voiceReadableText,
+			String exampleText) {
+	}
+
+	private record AdaptivePoolApiResponse(
+			String language,
+			Integer ageMonths,
+			String categoryFilter,
+			int totalQuestions,
+			List<AdaptivePoolQuestion> questions) {
 	}
 
 	private record QuestionOptionApiResponse(String code, String label) {

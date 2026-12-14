@@ -40,6 +40,15 @@ public class QuestionOption {
 	@Column(name = "scoring_weight", nullable = false)
 	private int scoringWeight = 0;
 
+	@Column(name = "signal_category", nullable = false, length = 30)
+	private String signalCategory = "CONTEXT_MEDICAL";
+
+	@Column(name = "is_uncertain", nullable = false)
+	private boolean uncertain = false;
+
+	@Column(name = "is_not_applicable", nullable = false)
+	private boolean notApplicable = false;
+
 	@Column(name = "created_at", nullable = false)
 	private Instant createdAt;
 
@@ -120,5 +129,29 @@ public class QuestionOption {
 
 	public List<QuestionOptionLocalization> getLocalizations() {
 		return localizations;
+	}
+
+	public String getSignalCategory() {
+		return signalCategory != null ? signalCategory : "CONTEXT_MEDICAL";
+	}
+
+	public void setSignalCategory(String signalCategory) {
+		this.signalCategory = signalCategory != null ? signalCategory : "CONTEXT_MEDICAL";
+	}
+
+	public boolean isUncertain() {
+		return uncertain;
+	}
+
+	public void setUncertain(boolean uncertain) {
+		this.uncertain = uncertain;
+	}
+
+	public boolean isNotApplicable() {
+		return notApplicable;
+	}
+
+	public void setNotApplicable(boolean notApplicable) {
+		this.notApplicable = notApplicable;
 	}
 }

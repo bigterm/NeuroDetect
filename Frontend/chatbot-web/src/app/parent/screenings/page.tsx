@@ -10,7 +10,7 @@ import { questionnaireApi, type QuestionnaireSummary } from "@/lib/api/questionn
 import { conversationApi } from "@/lib/api/conversation-client";
 import { createRequestId } from "@/lib/request-id";
 import { LAST_CONVERSATION_KEY } from "@/lib/browser-storage";
-import type { StartConversationRequest } from "@/types/conversation";
+import type { InteractionMode, StartConversationRequest, SupportedLanguage } from "@/types/conversation";
 import {
   AssessmentIcon,
   CheckIcon,
@@ -48,6 +48,8 @@ function ScreeningCenterContent() {
   const [questionnaires, setQuestionnaires] = useState<QuestionnaireSummary[]>([]);
   const [selectedChildId, setSelectedChildId] = useState<string>(preselectedChildId || "");
   const [selectedQuestionnaireCode, setSelectedQuestionnaireCode] = useState<string>("");
+  const [selectedLanguage, setSelectedLanguage] = useState<SupportedLanguage>("en");
+  const [selectedMode, setSelectedMode] = useState<InteractionMode>("TEXT_AND_AUDIO");
   const [consentState, setConsentState] = useState<{ childId: string; active: boolean } | null>(null);
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
@@ -92,7 +94,10 @@ function ScreeningCenterContent() {
 
       if (questionnairesResult.status === "fulfilled") {
         setQuestionnaires(questionnairesResult.value);
-        setSelectedQuestionnaireCode(questionnairesResult.value[0]?.code ?? "");
+        const preferred =
+          questionnairesResult.value.find((q) => q.code === "CASST_COMBINED_PARENT") ??
+          questionnairesResult.value[0];
+        setSelectedQuestionnaireCode(preferred?.code ?? "");
       } else {
         setError(
           questionnairesResult.reason instanceof Error
@@ -139,7 +144,8 @@ function ScreeningCenterContent() {
     setError(null);
     try {
       const conv = await conversationApi.start({
-        language: "en",
+        language: selectedLanguage,
+        interactionMode: selectedMode,
         clientRequestId: createRequestId("start"),
         participantReference: selectedChildId,
         questionnaireCode: selectedQuestionnaireCode,
@@ -149,7 +155,7 @@ function ScreeningCenterContent() {
       try {
         await identityApi.startChildAssessment(
           selectedChildId,
-          "en",
+          selectedLanguage,
           conv.conversationId,
           conv.assessmentId,
         );
@@ -303,6 +309,102 @@ function ScreeningCenterContent() {
                   })}
                 </div>
               </div>
+
+              {/* Step 3: Choose Screening Language */}
+              <div className="admin-card space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-[var(--admin-border)]">
+                  <h2 className="admin-card-title text-sm font-bold uppercase">
+                    3. CHOOSE SCREENING LANGUAGE
+                  </h2>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {(
+                    [
+                      { code: "en", label: "English", hint: "Simple everyday English" },
+                      { code: "hi", label: "हिन्दी (Hindi)", hint: "सरल हिन्दी में सवाल और आवाज़" },
+                      { code: "hi-Latn", label: "Hinglish", hint: "Roman Hindi — bolne aur padhne mein aasaan" },
+                    ] as const
+                  ).map((lang) => {
+                    const active = selectedLanguage === lang.code;
+                    return (
+                      <button
+                        key={lang.code}
+                        type="button"
+                        onClick={() => setSelectedLanguage(lang.code)}
+                        className={`p-3.5 border rounded-[4px] text-left transition-all ${
+                          active
+                            ? "border-[var(--admin-action-bg)] bg-[var(--admin-surface-subtle)] ring-1 ring-[var(--admin-action-bg)]"
+                            : "border-[var(--admin-border)] bg-[var(--admin-surface)] hover:border-[var(--admin-text-muted)]"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-sm text-[var(--admin-text-primary)]">{lang.label}</span>
+                          {active && (
+                            <span className="w-5 h-5 rounded-[2px] bg-[var(--admin-action-bg)] text-[var(--admin-action-text)] inline-flex items-center justify-center text-xs font-bold">
+                              ✓
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 text-[11px] text-[var(--admin-text-muted)] leading-snug">{lang.hint}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Step 4: Choose Interaction Mode */}
+              <div className="admin-card space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-[var(--admin-border)]">
+                  <h2 className="admin-card-title text-sm font-bold uppercase">
+                    4. CHOOSE INTERACTION MODE
+                  </h2>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {(
+                    [
+                      {
+                        mode: "TEXT_ONLY",
+                        title: "Text Only",
+                        desc: "Quiet reading & tapping/typing answers without audio prompts.",
+                      },
+                      {
+                        mode: "TEXT_AND_AUDIO",
+                        title: "Text + Audio",
+                        desc: "Read questions, listen aloud on demand, and reply by tap, text, or voice.",
+                      },
+                      {
+                        mode: "AUDIO_ONLY",
+                        title: "Audio Only",
+                        desc: "Hands-free voice-first mode — questions auto-read aloud with echo-safe voice reply.",
+                      },
+                    ] as const
+                  ).map((item) => {
+                    const active = selectedMode === item.mode;
+                    return (
+                      <button
+                        key={item.mode}
+                        type="button"
+                        onClick={() => setSelectedMode(item.mode)}
+                        className={`p-3.5 border rounded-[4px] text-left transition-all ${
+                          active
+                            ? "border-[var(--admin-action-bg)] bg-[var(--admin-surface-subtle)] ring-1 ring-[var(--admin-action-bg)]"
+                            : "border-[var(--admin-border)] bg-[var(--admin-surface)] hover:border-[var(--admin-text-muted)]"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-sm text-[var(--admin-text-primary)]">{item.title}</span>
+                          {active && (
+                            <span className="w-5 h-5 rounded-[2px] bg-[var(--admin-action-bg)] text-[var(--admin-action-text)] inline-flex items-center justify-center text-xs font-bold">
+                              ✓
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 text-[11px] text-[var(--admin-text-muted)] leading-snug">{item.desc}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
             {/* Right Column: Pre-Flight Verification & Start Action */}
@@ -330,6 +432,33 @@ function ScreeningCenterContent() {
                       <span className="font-semibold text-[var(--admin-text-primary)]">
                         {selectedQuestionnaire?.name || "Standard Screener"}
                       </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--admin-border-subtle)]">
+                      <div>
+                        <span className="text-[var(--admin-text-muted)] block text-[10px] font-mono uppercase">
+                          LANGUAGE
+                        </span>
+                        <span className="font-semibold text-[var(--admin-text-primary)]">
+                          {selectedLanguage === "hi"
+                            ? "हिन्दी (Hindi)"
+                            : selectedLanguage === "hi-Latn"
+                            ? "Hinglish"
+                            : "English"}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[var(--admin-text-muted)] block text-[10px] font-mono uppercase">
+                          MODE
+                        </span>
+                        <span className="font-semibold text-[var(--admin-text-primary)]">
+                          {selectedMode === "TEXT_ONLY"
+                            ? "Text Only"
+                            : selectedMode === "AUDIO_ONLY"
+                            ? "Audio Only"
+                            : "Text + Audio"}
+                        </span>
+                      </div>
                     </div>
 
                     <div className="pt-2 border-t border-[var(--admin-border-subtle)]">

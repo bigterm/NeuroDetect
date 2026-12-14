@@ -1,5 +1,7 @@
 export type SupportedLanguage = "en" | "hi" | "hi-Latn";
 
+export type InteractionMode = "TEXT_ONLY" | "TEXT_AND_AUDIO" | "AUDIO_ONLY";
+
 export type ConversationStatus =
   | "INITIALIZING"
   | "ACTIVE"
@@ -56,6 +58,8 @@ export interface Question {
   responseFormat: string;
   options: QuestionOption[];
   contentStatus: string;
+  voiceReadableText?: string | null;
+  exampleText?: string | null;
 }
 
 export interface CandidateAnswer {
@@ -76,6 +80,7 @@ export interface ConversationResponse {
   conversationStatus: ConversationStatus;
   assessmentStatus: string;
   language: string;
+  interactionMode?: InteractionMode;
   nextAction: NextAction;
   message: ChatMessage | null;
   question: Question | null;
@@ -92,6 +97,7 @@ export interface ConversationSummary {
   conversationStatus: ConversationStatus;
   assessmentStatus: string;
   language: string;
+  interactionMode?: InteractionMode;
   assessmentVersion: number;
   submissionReference: string | null;
   createdAt: string;
@@ -160,6 +166,12 @@ export interface StartConversationRequest {
   participantReference?: string;
   questionnaireCode?: "CASST_ASD_PARENT" | "CASST_ADHD_PARENT" | "CASST_COMBINED_PARENT";
   questionnaireVersion?: number;
+  interactionMode?: InteractionMode;
+}
+
+export interface UpdatePreferencesRequest {
+  language?: SupportedLanguage;
+  interactionMode?: InteractionMode;
 }
 
 export type IntakeField =

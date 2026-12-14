@@ -22,6 +22,7 @@ import in.neurodetect.assessment.questionbank.PublishedQuestionnaire;
 import in.neurodetect.assessment.questionbank.QuestionBankGateway;
 import in.neurodetect.assessment.questionbank.QuestionContent;
 import in.neurodetect.assessment.questionbank.QuestionOption;
+import in.neurodetect.assessment.routing.AdaptiveBeliefState;
 import in.neurodetect.assessment.routing.PolicyQuestion;
 import in.neurodetect.assessment.routing.PolicyStatus;
 import in.neurodetect.assessment.routing.QuestionReference;
@@ -165,11 +166,22 @@ public class AssessmentService {
 
 	@Transactional(readOnly = true)
 	public RoutingOutcomeResponse getCurrentQuestion(UUID assessmentId) {
+		return getCurrentQuestion(assessmentId, DEFAULT_LANGUAGE);
+	}
+
+	@Transactional(readOnly = true)
+	public RoutingOutcomeResponse getCurrentQuestion(UUID assessmentId, String language) {
 		Assessment assessment = requireAssessment(assessmentId);
 		if (assessment.getStatus() == AssessmentStatus.INTAKE_IN_PROGRESS) {
 			throw invalidState("Intake information must be completed before a question is available.");
 		}
-		return routingCoordinator.currentOutcome(assessment);
+		return routingCoordinator.currentOutcome(assessment, language);
+	}
+
+	@Transactional(readOnly = true)
+	public AdaptiveBeliefState getAdaptiveState(UUID assessmentId) {
+		Assessment assessment = requireAssessment(assessmentId);
+		return routingCoordinator.adaptiveState(assessment);
 	}
 
 	@Transactional

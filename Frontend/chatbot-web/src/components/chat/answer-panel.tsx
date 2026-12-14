@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
 import { CandidateConfirmation } from "@/components/chat/candidate-confirmation";
 import { inferIntakeField, IntakeForm } from "@/components/chat/intake-form";
@@ -7,12 +10,14 @@ import { CheckIcon, PauseIcon, PlayIcon, RefreshIcon, ShieldIcon, WarningIcon } 
 import type {
   ConversationResponse,
   IntakeResponsePayload,
+  InteractionMode,
 } from "@/types/conversation";
 
 interface AnswerPanelProps {
   current: ConversationResponse;
   questionText: string | null;
   questionLanguage: string;
+  interactionMode?: InteractionMode;
   busy: boolean;
   pendingLabel: string | null;
   onIntake: (payload: IntakeResponsePayload) => void;
@@ -54,6 +59,7 @@ export function AnswerPanel({
   current,
   questionText,
   questionLanguage,
+  interactionMode = "TEXT_AND_AUDIO",
   busy,
   pendingLabel,
   onIntake,
@@ -65,6 +71,8 @@ export function AnswerPanel({
   onSubmitAssessment,
   onRefresh,
 }: AnswerPanelProps) {
+  const [audioSpeaking, setAudioSpeaking] = useState(false);
+  const [exampleOpenForQuestionId, setExampleOpenForQuestionId] = useState<string | null>(null);
   const prompt = current.message?.text ?? "";
 
   if (current.nextAction === "PAUSED" || current.conversationStatus === "PAUSED") {
@@ -285,10 +293,29 @@ export function AnswerPanel({
 
   if (current.question) {
     const displayQuestionText = questionText || current.message?.text || "Please select an answer to continue:";
+    const showExample = exampleOpenForQuestionId === current.question.questionId;
+    const exampleToggleLabel = questionLanguage === "hi"
+      ? (showExample ? "उदाहरण छिपाएँ" : "उदाहरण देखें (समझ नहीं आया?)")
+      : questionLanguage === "hi-Latn"
+      ? (showExample ? "Example chhupayein" : "Example dekhein (Samajh nahi aaya?)")
+      : (showExample ? "Hide example" : "Explain with an example");
+    const exampleCopy = current.question.exampleText?.trim() || (
+      questionLanguage === "hi"
+        ? "रोज़मर्रा के घर या बाहर के सामान्य व्यवहार के बारे में सोचें। यदि पक्का न हो तो 'पता नहीं' चुनें।"
+        : questionLanguage === "hi-Latn"
+        ? "Roz ki ghar ya bahar ki situations ke baare mein sochein. Agar pakka na ho toh 'Pata nahi' chunein."
+        : "Think about everyday situations at home or outside with family and peers. If unsure, choose 'Not sure'."
+    );
+
     return (
       <section className="admin-card rounded-[4px] border border-[var(--admin-border)] bg-[var(--admin-surface)] p-5 sm:p-6 shadow-sm space-y-4" aria-labelledby="current-question">
-        <div className="flex items-center justify-between gap-3 border-b border-[var(--admin-border-subtle)] pb-3">
-          <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--admin-text-muted)]">Current question</p>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--admin-border-subtle)] pb-3">
+          <div className="flex items-center gap-2">
+            <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--admin-text-muted)]">Current question</p>
+            <span className="px-2 py-0.5 rounded-[4px] border border-[var(--admin-border-subtle)] bg-[var(--admin-surface-subtle)] text-[10px] font-mono text-[var(--admin-text-muted)] uppercase">
+              {interactionMode === "TEXT_ONLY" ? "TEXT ONLY" : interactionMode === "AUDIO_ONLY" ? "AUDIO ONLY" : "TEXT + AUDIO"}
+            </span>
+          </div>
           <span className="px-2 py-0.5 rounded-[4px] border border-[var(--admin-border)] bg-[var(--admin-surface-subtle)] text-[10px] font-mono font-bold text-[var(--admin-text-muted)] uppercase">
             {formatQuestionnaireBadge(current.question.questionnaireCode, current.question.questionnaireVersion)}
           </span>
@@ -296,17 +323,46 @@ export function AnswerPanel({
         <h2 id="current-question" className="text-base sm:text-lg font-bold text-[var(--admin-text-primary)] leading-snug" lang={questionLanguage}>
           {cleanClinicalQuestionText(displayQuestionText)}
         </h2>
-        <QuestionAudio
-          key={`${current.question.questionId}-${current.question.questionnaireVersion}-${questionLanguage}`}
-          conversationId={current.conversationId}
-          questionId={current.question.questionId}
-          questionnaireVersion={current.question.questionnaireVersion}
-          language={questionLanguage}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className="admin-btn-secondary h-[32px] px-3 text-[11px] font-bold uppercase rounded-[4px]"
+            aria-expanded={showExample}
+            onClick={() =>
+              setExampleOpenForQuestionId((prev) =>
+                prev === current.question?.questionId ? null : (current.question?.questionId ?? null),
+              )
+            }
+          >
+            {exampleToggleLabel}
+          </button>
+        </div>
+        {showExample && (
+          <div
+            className="rounded-[4px] border border-[var(--admin-border)] bg-[var(--admin-surface-subtle)] px-3.5 py-2.5 text-xs text-[var(--admin-text-secondary)] leading-relaxed"
+            role="note"
+            lang={questionLanguage}
+          >
+            {exampleCopy}
+          </div>
+        )}
+        {interactionMode !== "TEXT_ONLY" && (
+          <QuestionAudio
+            key={`${current.question.questionId}-${current.question.questionnaireVersion}-${questionLanguage}-${interactionMode}`}
+            conversationId={current.conversationId}
+            questionId={current.question.questionId}
+            questionnaireVersion={current.question.questionnaireVersion}
+            language={questionLanguage}
+            autoPlay={interactionMode === "AUDIO_ONLY"}
+            onSpeakingChange={setAudioSpeaking}
+          />
+        )}
         <QuestionForm
           key={`${current.question.questionId}-${current.question.questionnaireVersion}`}
           conversationId={current.conversationId}
           question={current.question}
+          interactionMode={interactionMode}
+          audioSpeaking={audioSpeaking}
           busy={busy}
           onStructuredAnswer={onStructuredAnswer}
           onFreeText={onFreeText}

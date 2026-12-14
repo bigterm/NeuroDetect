@@ -17,6 +17,7 @@ import type {
   ConversationResponse,
   ConversationSummary,
   IntakeResponsePayload,
+  InteractionMode,
   MessageRequest,
   SupportedLanguage,
 } from "@/types/conversation";
@@ -66,6 +67,7 @@ export function ChatExperience({ conversationId: initialConversationId }: { conv
   const [retryAction, setRetryAction] = useState<RetryAction | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [preferredLanguage, setPreferredLanguage] = useState<SupportedLanguage | null>(null);
+  const [interactionMode, setInteractionMode] = useState<InteractionMode | null>(null);
   const [languageNotice, setLanguageNotice] = useState<SupportedLanguage | null>(null);
   const [initializing, setInitializing] = useState(false);
   const [initError, setInitError] = useState<string | null>(null);
@@ -270,6 +272,14 @@ export function ChatExperience({ conversationId: initialConversationId }: { conv
   const questionMessage = useMemo(() => {
     const questionId = loaded?.current.question?.questionId;
     if (!questionId || !loaded) return null;
+    if (
+      loaded.current.message?.text &&
+      (loaded.current.message.questionId === questionId ||
+        loaded.current.message.type === "QUESTION" ||
+        loaded.current.message.type === "CLARIFICATION")
+    ) {
+      return loaded.current.message;
+    }
     const exactQuestion = [...loaded.messages]
       .reverse()
       .find(
@@ -279,17 +289,30 @@ export function ChatExperience({ conversationId: initialConversationId }: { conv
           (message.type === "QUESTION" || message.type === "CLARIFICATION"),
       );
     if (exactQuestion) return exactQuestion;
-    if (
-      loaded.current.message?.type === "QUESTION" ||
-      loaded.current.message?.type === "CLARIFICATION" ||
-      loaded.current.message?.questionId === questionId
-    ) {
-      return loaded.current.message;
-    }
     if (loaded.current.message?.text) return loaded.current.message;
     return null;
   }, [loaded]);
 
+  function handleLanguageChange(requested: SupportedLanguage) {
+    setPreferredLanguage(requested);
+    setLanguageNotice(requested);
+    if (typeof conversationApi.updatePreferences === "function") {
+      runMutation("Updating screening language", () =>
+        conversationApi.updatePreferences(activeConversationId, { language: requested }),
+      );
+    }
+  }
+
+  function handleModeChange(nextMode: InteractionMode) {
+    setInteractionMode(nextMode);
+    if (typeof conversationApi.updatePreferences === "function") {
+      runMutation("Updating interaction mode", () =>
+        conversationApi.updatePreferences(activeConversationId, { interactionMode: nextMode }),
+      );
+    }
+  }
+
+  const activeMode: InteractionMode = interactionMode ?? loaded?.current.interactionMode ?? "TEXT_AND_AUDIO";
   const busy = pendingLabel !== null;
   const current = loaded?.current ?? null;
   const canPause = Boolean(
@@ -314,16 +337,15 @@ export function ChatExperience({ conversationId: initialConversationId }: { conv
     <div className="min-h-svh bg-[var(--admin-bg)] admin-grid-bg text-[var(--admin-text-primary)] transition-colors flex flex-col">
       <ChatHeader
         language={preferredLanguage ?? current?.language ?? "en"}
+        interactionMode={activeMode}
         stage={stageLabel(current)}
         canPause={canPause}
         canResume={canResume}
         busy={busy}
         onPause={pause}
         onResume={resume}
-        onLanguageRequest={(requested) => {
-          setPreferredLanguage(requested);
-          setLanguageNotice(requested);
-        }}
+        onLanguageRequest={handleLanguageChange}
+        onModeChange={handleModeChange}
       />
 
       <p className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</p>
@@ -472,6 +494,7 @@ export function ChatExperience({ conversationId: initialConversationId }: { conv
                   current={loaded.current}
                   questionText={questionMessage?.text ?? null}
                   questionLanguage={preferredLanguage ?? questionMessage?.language ?? loaded.current.language}
+                  interactionMode={activeMode}
                   busy={busy}
                   pendingLabel={pendingLabel}
                   onIntake={submitIntake}

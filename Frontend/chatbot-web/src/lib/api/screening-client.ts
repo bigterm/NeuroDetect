@@ -81,6 +81,27 @@ export interface MultimodalAssessmentOverview {
   generatedAt: string;
 }
 
+export interface AdaptiveBeliefState {
+  asdProbability: number;
+  adhdProbability: number;
+  asdAdhdProbability: number;
+  healthyProbability: number;
+  leadingCategory: string;
+  confidence: number;
+  topTwoMargin: number;
+  entropy: number;
+  answeredCount: number;
+  uncertainCount: number;
+  uncertainRatio: number;
+  redFlagCount: number;
+  redFlagQuestionIds: string[];
+  activePathway: string;
+  categorySwitched: boolean;
+  sufficientToStop: boolean;
+  stoppingReason?: string | null;
+  topTriggerQuestionIds: string[];
+}
+
 export interface DoctorScreeningReviewDetail {
   sessionId: string;
   patientId: string;
@@ -212,6 +233,10 @@ export async function getDoctorScreeningReview(sessionId: string): Promise<Docto
   return request<DoctorScreeningReviewDetail>(`/doctor/screenings/${encodeURIComponent(sessionId)}/review`);
 }
 
+export async function getAdaptiveState(assessmentId: string): Promise<AdaptiveBeliefState> {
+  return request<AdaptiveBeliefState>(`/assessments/${encodeURIComponent(assessmentId)}/adaptive-state`);
+}
+
 export async function getDoctorMultimodalOverview(sessionId: string): Promise<MultimodalAssessmentOverview> {
   return request<MultimodalAssessmentOverview>(`/doctor/screenings/${encodeURIComponent(sessionId)}/multimodal`);
 }
@@ -239,6 +264,7 @@ export const screeningApi = {
   getMultimodalOverview,
   getDoctorPatientScreenings,
   getDoctorScreeningReview,
+  getAdaptiveState,
   getDoctorMultimodalOverview,
   submitDoctorScreeningReview,
 };

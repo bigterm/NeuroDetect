@@ -42,6 +42,7 @@ import in.neurodetect.conversation.conversation.ConversationApiModels.ProgressRe
 import in.neurodetect.conversation.conversation.ConversationApiModels.QuestionView;
 import in.neurodetect.conversation.conversation.ConversationApiModels.StartConversationRequest;
 import in.neurodetect.conversation.conversation.ConversationApiModels.StructuredAnswer;
+import in.neurodetect.conversation.conversation.ConversationApiModels.UpdatePreferencesRequest;
 import in.neurodetect.conversation.conversation.ConversationStore.CompletionPlan;
 import in.neurodetect.conversation.conversation.ConversationStore.ConversationSnapshot;
 import in.neurodetect.conversation.conversation.ConversationStore.DraftResult;
@@ -86,6 +87,7 @@ public class ConversationService {
 
 	public ConversationResponse start(StartConversationRequest request) {
 		String language = validateLanguage(request.language());
+		InteractionMode interactionMode = validateInteractionMode(request.interactionMode());
 		String clientRequestId = request.clientRequestId().trim();
 		String fingerprint = fingerprint(
 				"START",
@@ -93,9 +95,10 @@ public class ConversationService {
 				request.participantReference(),
 				request.questionnaireCode(),
 				request.questionnaireVersion(),
-				language);
+				language,
+				interactionMode.name());
 		Reservation reservation = store.reserveStart(
-				clientRequestId, fingerprint, request.participantReference(), language);
+				clientRequestId, fingerprint, request.participantReference(), language, interactionMode);
 		if (reservation.interactionStatus() == InteractionStatus.COMPLETED) {
 			return store.readResponse(reservation, ConversationResponse.class);
 		}
@@ -164,7 +167,19 @@ public class ConversationService {
 				conversation.createdAt(),
 				conversation.updatedAt(),
 				conversation.lastMessageAt(),
-				conversation.completedAt());
+				conversation.completedAt(),
+				conversation.interactionMode().name());
+	}
+
+	public ConversationResponse updatePreferences(UUID conversationId, UpdatePreferencesRequest request) {
+		String nextLang = (request.language() != null && !request.language().isBlank())
+				? validateLanguage(request.language())
+				: null;
+		InteractionMode nextMode = (request.interactionMode() != null && !request.interactionMode().isBlank())
+				? validateInteractionMode(request.interactionMode())
+				: null;
+		store.updatePreferences(conversationId, nextLang, nextMode);
+		return current(conversationId);
 	}
 
 	public ConversationResponse current(UUID conversationId) {
@@ -193,7 +208,12 @@ public class ConversationService {
 					null,
 					isDevelopmentOnly(assessment.clinicalPolicyStatus()));
 		}
-		RoutingOutcome outcome = assessmentClient.currentQuestion(conversation.assessmentId());
+		RoutingOutcome outcome = "en".equalsIgnoreCase(conversation.language())
+				? assessmentClient.currentQuestion(conversation.assessmentId())
+				: assessmentClient.currentQuestion(conversation.assessmentId(), conversation.language());
+		if (outcome == null) {
+			outcome = assessmentClient.currentQuestion(conversation.assessmentId());
+		}
 		return currentFromOutcome(conversation, outcome);
 	}
 
@@ -1002,13 +1022,16 @@ public class ConversationService {
 	private ConversationResponse currentFromOutcome(ConversationSnapshot conversation, RoutingOutcome outcome) {
 		CompletionPlan plan = planFromOutcome(conversation.language(), outcome, null, false, null);
 		MessageView existing = store.existingQuestionMessage(conversation.conversationId(), plan.question());
-		MessageView message = existing != null
+		MessageView message = (existing != null && conversation.language().equalsIgnoreCase(existing.language()))
 				? existing
 				: new MessageView(
-						null, 0, "ASSISTANT", plan.assistantMessage().type().name(),
+						existing == null ? null : existing.id(),
+						existing == null ? 0 : existing.sequenceNumber(),
+						"ASSISTANT", plan.assistantMessage().type().name(),
 						plan.assistantMessage().text(), plan.assistantMessage().language(),
 						plan.assistantMessage().questionId(), plan.assistantMessage().questionnaireCode(),
-						plan.assistantMessage().questionnaireVersion(), null);
+						plan.assistantMessage().questionnaireVersion(),
+						existing == null ? null : existing.createdAt());
 		CandidateAnswerView candidateView = store.getActiveCandidate(conversation.conversationId());
 		NextAction nextAction = "PAUSED".equals(outcome.assessmentStatus())
 				? NextAction.PAUSED
@@ -1025,7 +1048,8 @@ public class ConversationService {
 				candidateView,
 				outcome.assessmentVersion(),
 				conversation.submissionReference(),
-				plan.developmentOnly());
+				plan.developmentOnly(),
+				conversation.interactionMode().name());
 	}
 
 	private ConversationResponse ephemeral(
@@ -1044,7 +1068,8 @@ public class ConversationService {
 						question == null ? null : question.questionId(),
 						question == null ? null : question.questionnaireCode(),
 						question == null ? null : question.questionnaireVersion(), null),
-				questionView(question), assessmentVersion, conversation.submissionReference(), developmentOnly);
+				questionView(question), null, assessmentVersion, conversation.submissionReference(), developmentOnly,
+				conversation.interactionMode().name());
 	}
 
 	private <T> T preparedOrCreate(Reservation reservation, T proposed, Class<T> type) {
@@ -1240,6 +1265,17 @@ public class ConversationService {
 		}
 	}
 
+	private InteractionMode validateInteractionMode(String requested) {
+		InteractionMode mode = InteractionMode.fromStringOrDefault(requested);
+		if (mode == null) {
+			throw new ApiException(
+					"UNSUPPORTED_INTERACTION_MODE",
+					"Supported interaction modes are TEXT_ONLY, TEXT_AND_AUDIO, and AUDIO_ONLY.",
+					HttpStatus.BAD_REQUEST);
+		}
+		return mode;
+	}
+
 	private String validateLanguage(String requested) {
 		SupportedLanguage language = SupportedLanguage.fromCode(requested);
 		if (language == null) {
@@ -1293,7 +1329,9 @@ public class ConversationService {
 				question.questionnaireVersion(),
 				question.responseFormat(),
 				question.options().stream().map(option -> new OptionView(option.code(), option.label())).toList(),
-				question.contentStatus());
+				question.contentStatus(),
+				question.voiceReadableText(),
+				question.exampleText());
 	}
 
 	private String requireQuestionText(Question question) {

@@ -43,9 +43,31 @@ public interface QuestionRepository extends JpaRepository<Question, UUID>, JpaSp
 
 	long countByQuestionnaireVersion_Id(UUID questionnaireVersionId);
 
+	long countByQuestionnaireVersion_StatusNot(QuestionnaireVersionStatus status);
+
 	long countByQuestionnaireVersion_Questionnaire_Category(QuestionnaireCategory category);
 
+	long countByQuestionnaireVersion_Questionnaire_CategoryAndQuestionnaireVersion_StatusNot(
+			QuestionnaireCategory category,
+			QuestionnaireVersionStatus status);
+
 	long countByStatus(String status);
+
+	long countByStatusAndQuestionnaireVersion_StatusNot(String status, QuestionnaireVersionStatus versionStatus);
+
+	@Query("""
+			select q
+			from Question q
+			join fetch q.questionnaireVersion v
+			join fetch v.questionnaire qn
+			where v.status = :versionStatus
+			  and q.clinicalReviewStatus = :reviewStatus
+			  and (q.status is null or q.status = 'PUBLISHED')
+			order by qn.category asc, q.displayOrder asc
+			""")
+	List<Question> findActivePublishedAdaptivePool(
+			@Param("versionStatus") QuestionnaireVersionStatus versionStatus,
+			@Param("reviewStatus") ClinicalReviewStatus reviewStatus);
 
 	@Query("""
 			select question

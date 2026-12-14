@@ -12,5 +12,20 @@ public record QuestionResponse(
 		String text,
 		String responseFormat,
 		List<QuestionOption> options,
-		String contentStatus) {
+		String contentStatus,
+		String voiceReadableText,
+		String exampleText) {
+
+	public QuestionResponse(
+			String questionId,
+			String questionnaireCode,
+			int questionnaireVersion,
+			String language,
+			String text,
+			String responseFormat,
+			List<QuestionOption> options,
+			String contentStatus) {
+		this(questionId, questionnaireCode, questionnaireVersion, language, text, responseFormat,
+				options, contentStatus, text, null);
+	}
 }

@@ -17,6 +17,7 @@ import type {
   StartConversationRequest,
   SupportedLanguage,
   TranscriptionResponse,
+  UpdatePreferencesRequest,
 } from "@/types/conversation";
 
 const API_BASE = "/api/conversations";
@@ -157,6 +158,17 @@ export const conversationApi = {
     return request(
       `/${encodeURIComponent(conversationId)}/current`,
       { method: "GET" },
+      parseConversationResponse,
+    );
+  },
+
+  updatePreferences(
+    conversationId: string,
+    body: UpdatePreferencesRequest,
+  ): Promise<ConversationResponse> {
+    return request(
+      `/${encodeURIComponent(conversationId)}/preferences`,
+      { method: "PATCH", body: JSON.stringify(body) },
       parseConversationResponse,
     );
   },

@@ -3,6 +3,7 @@ package in.neurodetect.assessment.assessment;
 import java.net.URI;
 import java.util.UUID;
 
+import in.neurodetect.assessment.routing.AdaptiveBeliefState;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
@@ -48,8 +50,15 @@ public class AssessmentController {
 	}
 
 	@GetMapping("/{assessmentId}/current-question")
-	RoutingOutcomeResponse getCurrentQuestion(@PathVariable UUID assessmentId) {
-		return assessmentService.getCurrentQuestion(assessmentId);
+	RoutingOutcomeResponse getCurrentQuestion(
+			@PathVariable UUID assessmentId,
+			@RequestParam(required = false, defaultValue = "en") String language) {
+		return assessmentService.getCurrentQuestion(assessmentId, language);
+	}
+
+	@GetMapping("/{assessmentId}/adaptive-state")
+	AdaptiveBeliefState getAdaptiveState(@PathVariable UUID assessmentId) {
+		return assessmentService.getAdaptiveState(assessmentId);
 	}
 
 	@PostMapping("/{assessmentId}/answers")

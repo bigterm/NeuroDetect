@@ -39,4 +39,8 @@ public record RoutingPolicy(
 				question -> question.reference().questionId(),
 				Function.identity()));
 	}
+
+	public boolean hasAdaptiveMetadata() {
+		return questions.stream().anyMatch(question -> question.adaptiveMetadata() != null);
+	}
 }

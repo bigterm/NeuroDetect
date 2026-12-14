@@ -7,12 +7,31 @@ import java.util.Map;
 
 import in.neurodetect.assessment.assessment.AnswerStatus;
 import in.neurodetect.assessment.assessment.DomainCoverageStatus;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 @Component
 public class AdaptiveRuleEngine {
 
+	private final AdaptiveCatEngine adaptiveCatEngine;
+
+	public AdaptiveRuleEngine() {
+		this(new AdaptiveCatEngine());
+	}
+
+	@Autowired
+	public AdaptiveRuleEngine(AdaptiveCatEngine adaptiveCatEngine) {
+		this.adaptiveCatEngine = adaptiveCatEngine;
+	}
+
+	public AdaptiveBeliefState evaluateAdaptiveBelief(AssessmentRoutingContext context, RoutingPolicy policy) {
+		return adaptiveCatEngine.evaluateBelief(context, policy);
+	}
+
 	public RoutingResult decide(AssessmentRoutingContext context, RoutingPolicy policy) {
+		if (policy.hasAdaptiveMetadata()) {
+			return adaptiveCatEngine.decide(context, policy);
+		}
 		if (!context.intakeComplete()) {
 			return RoutingResult.withoutQuestion(
 					DecisionType.INSUFFICIENT_INFORMATION,

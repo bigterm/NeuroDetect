@@ -136,6 +136,9 @@ public class ScreeningSessionService {
 						request.patientId(), activeStatuses);
 		if (existing.isPresent()) {
 			Integer activeVersion = existing.get().getQuestionnaireVersions().get(selectedQuestionnaireCode);
+			if (activeVersion == null && selectedQuestionnaireCode.equals(existing.get().getPinnedPolicyId())) {
+				activeVersion = existing.get().getPinnedPolicyVersion();
+			}
 			if (activeVersion == null
 					|| (request.questionnaireVersion() != null
 							&& !request.questionnaireVersion().equals(activeVersion))) {

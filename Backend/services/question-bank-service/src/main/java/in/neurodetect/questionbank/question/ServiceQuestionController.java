@@ -75,4 +75,23 @@ public class ServiceQuestionController {
 		}
 		return questionQueryService.getAuthorizedVersionedQuestion(code, version, questionId, language);
 	}
+
+	@GetMapping("/adaptive-pool")
+	public AdaptiveQuestionPoolResponse getAdaptiveQuestionPool(
+			@RequestParam(defaultValue = "en") String language,
+			@RequestParam(required = false) Integer ageMonths,
+			@RequestParam(required = false) String category,
+			@RequestParam(defaultValue = "false") boolean differentialOnly,
+			@RequestParam(defaultValue = "false") boolean redFlagOnly,
+			@RequestParam(defaultValue = "false") boolean includeDuplicates,
+			@RequestHeader(name = SERVICE_KEY_HEADER, required = false) String serviceKey) {
+		apiKeyVerifier.verify(serviceKey);
+		return questionQueryService.getAdaptiveQuestionPool(
+				language,
+				ageMonths,
+				category,
+				differentialOnly,
+				redFlagOnly,
+				includeDuplicates);
+	}
 }

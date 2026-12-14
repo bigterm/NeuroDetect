@@ -42,6 +42,9 @@ public class QuestionLocalization {
 	@Column(name = "approved_help_text", columnDefinition = "text")
 	private String approvedHelpText;
 
+	@Column(name = "example_text", columnDefinition = "text")
+	private String exampleText;
+
 	@Column(name = "simplified_text", columnDefinition = "text")
 	private String simplifiedText;
 
@@ -191,5 +194,13 @@ public class QuestionLocalization {
 
 	public Instant getCreatedAt() {
 		return createdAt;
+	}
+
+	public String getExampleText() {
+		return exampleText;
+	}
+
+	public void setExampleText(String exampleText) {
+		this.exampleText = exampleText;
 	}
 }

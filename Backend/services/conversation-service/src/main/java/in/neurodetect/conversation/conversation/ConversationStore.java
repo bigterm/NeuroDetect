@@ -71,6 +71,16 @@ public class ConversationStore {
 			String fingerprint,
 			UUID participantReference,
 			String language) {
+		return reserveStart(clientRequestId, fingerprint, participantReference, language, InteractionMode.TEXT_AND_AUDIO);
+	}
+
+	@Transactional
+	public Reservation reserveStart(
+			String clientRequestId,
+			String fingerprint,
+			UUID participantReference,
+			String language,
+			InteractionMode interactionMode) {
 		lockRequestId(clientRequestId);
 		ConversationInteraction existing = interactionRepository.findByClientRequestId(clientRequestId).orElse(null);
 		if (existing != null) {
@@ -80,7 +90,7 @@ public class ConversationStore {
 	}
 
 		Instant now = Instant.now();
-		Conversation conversation = Conversation.initializing(participantReference, language, now);
+		Conversation conversation = Conversation.initializing(participantReference, language, interactionMode, now);
 		conversationRepository.save(conversation);
 		ConversationInteraction interaction = ConversationInteraction.create(
 				conversation.getId(), clientRequestId, InteractionOperation.START, fingerprint, now);
@@ -89,6 +99,17 @@ public class ConversationStore {
 		conversationRepository.saveAndFlush(conversation);
 		return reservation(conversation, interaction, true);
 }
+
+	@Transactional
+	public ConversationSnapshot updatePreferences(
+			UUID conversationId,
+			String language,
+			InteractionMode interactionMode) {
+		Conversation conversation = requireForUpdate(conversationId);
+		conversation.updatePreferences(language, interactionMode, Instant.now());
+		conversationRepository.saveAndFlush(conversation);
+		return snapshot(conversation);
+	}
 
 	@Transactional
 	public Reservation reserve(
@@ -211,7 +232,8 @@ public class ConversationStore {
 				plan.candidateAnswer(),
 				plan.assessmentVersion(),
 				conversation.getSubmissionReference(),
-				plan.developmentOnly());
+				plan.developmentOnly(),
+				conversation.getInteractionMode().name());
 		interaction.complete(write(response), now);
 		conversationRepository.save(conversation);
 		interactionRepository.save(interaction);
@@ -525,6 +547,7 @@ public class ConversationStore {
 				conversation.getParticipantReference(),
 				conversation.getStatus(),
 				conversation.getPreferredLanguage(),
+				conversation.getInteractionMode(),
 				conversation.getAssessmentStatus(),
 				conversation.getAssessmentVersion(),
 				conversation.getDraftAgeMonths(),
@@ -579,6 +602,7 @@ public class ConversationStore {
 			UUID participantReference,
 			ConversationStatus status,
 			String language,
+			InteractionMode interactionMode,
 			String assessmentStatus,
 			Long assessmentVersion,
 			Integer draftAgeMonths,
@@ -591,7 +615,32 @@ public class ConversationStore {
 			Instant updatedAt,
 			Instant lastMessageAt,
 			Instant completedAt) {
-}
+
+		public ConversationSnapshot(
+				UUID conversationId,
+				UUID assessmentId,
+				UUID participantReference,
+				ConversationStatus status,
+				String language,
+				String assessmentStatus,
+				Long assessmentVersion,
+				Integer draftAgeMonths,
+				String draftDistrict,
+				Integer draftFirstConcernAgeMonths,
+				Set<String> draftPresentingConcerns,
+				UUID activeInteractionId,
+				UUID submissionReference,
+				Instant createdAt,
+				Instant updatedAt,
+				Instant lastMessageAt,
+				Instant completedAt) {
+			this(conversationId, assessmentId, participantReference, status, language,
+					InteractionMode.TEXT_AND_AUDIO, assessmentStatus, assessmentVersion,
+					draftAgeMonths, draftDistrict, draftFirstConcernAgeMonths,
+					draftPresentingConcerns, activeInteractionId, submissionReference,
+					createdAt, updatedAt, lastMessageAt, completedAt);
+		}
+	}
 
 	public record DraftResult(ConversationSnapshot conversation, boolean complete) {
 }

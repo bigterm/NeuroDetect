@@ -52,8 +52,8 @@ stt:
   enabled: ${STT_ENABLED:true}
 
 tts:
-  base-url: ${TTS_BASE_URL:http://127.0.0.1:8092}
-  cache-version: ${TTS_CACHE_VERSION:piper-en-kristin-medium-hi-pratham-medium-v1}
+  base-url: ${TTS_BASE_URL:http://127.0.0.1:8091}
+  cache-version: ${TTS_CACHE_VERSION:java-voice-en-rishi-hi-lekha-v2}
   connect-timeout: ${TTS_CONNECT_TIMEOUT:5s}
   read-timeout: ${TTS_READ_TIMEOUT:30s}
   enabled: ${TTS_ENABLED:true}

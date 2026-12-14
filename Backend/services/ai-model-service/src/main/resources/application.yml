@@ -1,0 +1,54 @@
+spring:
+  application:
+    name: ai-model-service
+  datasource:
+    url: ${AI_MODEL_DB_URL:jdbc:postgresql://${AI_MODEL_DB_HOST:127.0.0.1}:${AI_MODEL_DB_PORT:5432}/${AI_MODEL_DB_NAME:ai_model_db}}
+    username: ${AI_MODEL_DB_USERNAME:${AI_MODEL_DB_USER:postgres}}
+    password: ${AI_MODEL_DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  servlet:
+    multipart:
+      max-file-size: ${AI_MODEL_MAX_DATASET_SIZE:50MB}
+      max-request-size: ${AI_MODEL_MAX_REQUEST_SIZE:55MB}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://127.0.0.1:8080/realms/neurodetect}
+          audiences:
+            - ${AI_MODEL_TOKEN_AUDIENCE:ai-model-service}
+            - identity-access-service
+            - neurodetect-web
+            - account
+
+neurodetect:
+  security:
+    enabled: ${SECURITY_ENABLED:true}
+
+ai-model:
+  service-key: ${AI_MODEL_SERVICE_KEY:ai-model-internal-secret-2026}
+  ollama-base-url: ${OLLAMA_BASE_URL:http://127.0.0.1:11434}
+  default-base-model: ${OLLAMA_MODEL:qwen3:4b}
+  dataset-storage-dir: ${AI_MODEL_DATASET_DIR:${java.io.tmpdir}/neurodetect-ai-datasets}
+  training-script-command: ${AI_MODEL_TRAINING_CMD:}
+
+server:
+  port: ${AI_MODEL_PORT:8090}
+  address: ${AI_MODEL_SERVER_ADDRESS:127.0.0.1}
+  error:
+    include-message: never
+    include-stacktrace: never
+
+management:
+  endpoint:
+    health:
+      show-details: never
+  endpoints:
+    web:
+      exposure:
+        include: health

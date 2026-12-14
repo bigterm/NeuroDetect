@@ -3,11 +3,13 @@
 import { useState, type FormEvent } from "react";
 import { CheckIcon, SparkIcon } from "@/components/ui/icons";
 import { VoiceRecorder } from "@/components/chat/voice-recorder";
-import type { Question } from "@/types/conversation";
+import type { InteractionMode, Question } from "@/types/conversation";
 
 interface QuestionFormProps {
   conversationId: string;
   question: Question;
+  interactionMode?: InteractionMode;
+  audioSpeaking?: boolean;
   busy: boolean;
   onStructuredAnswer: (optionCode: string) => void;
   onFreeText: (text: string) => void;
@@ -16,6 +18,8 @@ interface QuestionFormProps {
 export function QuestionForm({
   conversationId,
   question,
+  interactionMode = "TEXT_AND_AUDIO",
+  audioSpeaking = false,
   busy,
   onStructuredAnswer,
   onFreeText,
@@ -114,6 +118,24 @@ export function QuestionForm({
 
       {mode === "structured" ? (
         <div className="mt-4 space-y-5">
+          {interactionMode === "AUDIO_ONLY" && (
+            <div className="rounded-[4px] border border-[var(--admin-border-strong)] bg-[var(--admin-surface-subtle)] p-4">
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <div className="flex items-center gap-2">
+                  <span className={`w-2 h-2 rounded-full ${audioSpeaking ? "bg-amber-500 animate-pulse" : "bg-emerald-500"}`} />
+                  <h4 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--admin-text-primary)]">
+                    {audioSpeaking ? "Listening to question audio — mic locked to prevent echo" : "Voice-First Answer Mode"}
+                  </h4>
+                </div>
+              </div>
+              <VoiceRecorder
+                conversationId={conversationId}
+                busy={busy || audioSpeaking}
+                onConfirmTranscript={handleVoiceTranscript}
+              />
+            </div>
+          )}
+
           <form onSubmit={submitStructured} noValidate>
             <fieldset>
               <legend className="sr-only">Available answers</legend>
@@ -174,20 +196,24 @@ export function QuestionForm({
             </div>
           </form>
 
-          {/* Voice Input Section directly accessible in structured options mode */}
-          <div className="border-t border-[var(--admin-border-subtle)] pt-4">
-            <div className="flex items-center gap-2 mb-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              <h4 className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--admin-text-muted)]">
-                Voice Response Assistance (STT Engine Port 8091)
-              </h4>
+          {/* Voice Input Section directly accessible in Text + Audio mode */}
+          {interactionMode === "TEXT_AND_AUDIO" && (
+            <div className="border-t border-[var(--admin-border-subtle)] pt-4">
+              <div className="flex items-center gap-2 mb-1">
+                <span className={`w-1.5 h-1.5 rounded-full ${audioSpeaking ? "bg-amber-500 animate-pulse" : "bg-emerald-500"}`} />
+                <h4 className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--admin-text-muted)]">
+                  {audioSpeaking
+                    ? "Question audio playing — microphone paused to avoid echo"
+                    : "Voice Response Assistance (Local STT)"}
+                </h4>
+              </div>
+              <VoiceRecorder
+                conversationId={conversationId}
+                busy={busy || audioSpeaking}
+                onConfirmTranscript={handleVoiceTranscript}
+              />
             </div>
-            <VoiceRecorder
-              conversationId={conversationId}
-              busy={busy}
-              onConfirmTranscript={handleVoiceTranscript}
-            />
-          </div>
+          )}
         </div>
       ) : (
         <form className="mt-4" onSubmit={submitNatural} noValidate>
@@ -229,11 +255,13 @@ export function QuestionForm({
               {busy ? "Waiting for local interpretation…" : "Interpret my answer"}
             </button>
           </div>
-          <VoiceRecorder
-            conversationId={conversationId}
-            busy={busy}
-            onConfirmTranscript={onFreeText}
-          />
+          {interactionMode !== "TEXT_ONLY" && (
+            <VoiceRecorder
+              conversationId={conversationId}
+              busy={busy || audioSpeaking}
+              onConfirmTranscript={onFreeText}
+            />
+          )}
         </form>
       )}
     </div>

@@ -10,6 +10,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -59,10 +61,16 @@ public class CaseManagementNotifier {
 			return;
 		}
 		try {
+			UUID childRef = event.participantReference() != null ? event.participantReference() : UUID.randomUUID();
+			Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+			String caregiverRef = (auth != null && auth.getName() != null && !auth.getName().isBlank())
+					? auth.getName()
+					: "caregiver-" + childRef;
 			Map<String, Object> body = Map.of(
 					"assessmentId", event.assessmentId(),
 					"submissionReference", event.submissionReference(),
-					"childReference", event.participantReference() != null ? event.participantReference() : UUID.randomUUID(),
+					"childReference", childRef,
+					"caregiverReference", caregiverRef,
 					"submittedAt", event.submittedAt().toString());
 
 			CaseRegistrationResponse caseRecord = restClient.post()

@@ -12,6 +12,7 @@ import in.neurodetect.assessment.questionbank.InvalidQuestionContentException;
 import in.neurodetect.assessment.questionbank.QuestionBankGateway;
 import in.neurodetect.assessment.questionbank.QuestionContent;
 import in.neurodetect.assessment.questionbank.QuestionOption;
+import in.neurodetect.assessment.routing.AdaptiveBeliefState;
 import in.neurodetect.assessment.routing.AdaptiveRuleEngine;
 import in.neurodetect.assessment.routing.AssessmentRoutingContext;
 import in.neurodetect.assessment.routing.CoverageResult;
@@ -101,6 +102,11 @@ class RoutingCoordinator {
 	}
 
 	RoutingOutcomeResponse currentOutcome(Assessment assessment) {
+		return currentOutcome(assessment, DEFAULT_LANGUAGE);
+	}
+
+	RoutingOutcomeResponse currentOutcome(Assessment assessment, String language) {
+		String safeLang = (language == null || language.isBlank()) ? DEFAULT_LANGUAGE : language.trim();
 		RoutingDecision decision = decisionRepository
 				.findFirstByAssessmentIdOrderByDecisionSequenceDesc(assessment.getId())
 				.orElseThrow(() -> new ApiException(
@@ -110,12 +116,18 @@ class RoutingCoordinator {
 		QuestionReference selectedQuestion = decision.getSelectedQuestionReference();
 		QuestionContent content = selectedQuestion == null
 				? null
-				: questionBankGateway.getQuestion(selectedQuestion, DEFAULT_LANGUAGE);
+				: questionBankGateway.getQuestion(selectedQuestion, safeLang);
 		RoutingResult result = new RoutingResult(
 				decision.getDecisionType(),
 				selectedQuestion,
 				decision.getExplanationCode());
 		return outcome(assessment, result, content);
+	}
+
+	AdaptiveBeliefState adaptiveState(Assessment assessment) {
+		RoutingPolicy policy = pinnedPolicy(assessment);
+		AssessmentRoutingContext context = routingContext(assessment);
+		return ruleEngine.evaluateAdaptiveBelief(context, policy);
 	}
 
 	RoutingPolicy pinnedPolicy(Assessment assessment) {
@@ -274,7 +286,9 @@ class RoutingCoordinator {
 						content.text(),
 						content.responseFormat(),
 						content.options(),
-						content.contentStatus()),
+						content.contentStatus(),
+						content.voiceReadableText(),
+						content.exampleText()),
 				assessment.getStatus(),
 				result.explanationCode(),
 				assessment.getClinicalPolicyStatus(),

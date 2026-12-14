@@ -34,6 +34,7 @@ import in.neurodetect.questionbank.questionnaire.QuestionnaireCategory;
 import in.neurodetect.questionbank.questionnaire.QuestionnaireRepository;
 import in.neurodetect.questionbank.questionnaire.QuestionnaireVersion;
 import in.neurodetect.questionbank.questionnaire.QuestionnaireVersionRepository;
+import in.neurodetect.questionbank.questionnaire.QuestionnaireVersionStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -283,12 +284,17 @@ public class AdminQuestionService {
 
 	@Transactional(readOnly = true)
 	public AdminQuestionMetrics getMetrics() {
-		long total = questionRepository.count();
-		long asd = questionRepository.countByQuestionnaireVersion_Questionnaire_Category(QuestionnaireCategory.ASD);
-		long adhd = questionRepository.countByQuestionnaireVersion_Questionnaire_Category(QuestionnaireCategory.ADHD);
-		long common = questionRepository.countByQuestionnaireVersion_Questionnaire_Category(QuestionnaireCategory.COMBINED);
-		long published = questionRepository.countByStatus("PUBLISHED");
-		long archived = questionRepository.countByStatus("ARCHIVED");
+		long total = questionRepository.countByQuestionnaireVersion_StatusNot(QuestionnaireVersionStatus.ARCHIVED);
+		long asd = questionRepository.countByQuestionnaireVersion_Questionnaire_CategoryAndQuestionnaireVersion_StatusNot(
+				QuestionnaireCategory.ASD, QuestionnaireVersionStatus.ARCHIVED);
+		long adhd = questionRepository.countByQuestionnaireVersion_Questionnaire_CategoryAndQuestionnaireVersion_StatusNot(
+				QuestionnaireCategory.ADHD, QuestionnaireVersionStatus.ARCHIVED);
+		long common = questionRepository.countByQuestionnaireVersion_Questionnaire_CategoryAndQuestionnaireVersion_StatusNot(
+				QuestionnaireCategory.COMBINED, QuestionnaireVersionStatus.ARCHIVED);
+		long published = questionRepository.countByStatusAndQuestionnaireVersion_StatusNot(
+				"PUBLISHED", QuestionnaireVersionStatus.ARCHIVED);
+		long archived = questionRepository.countByStatusAndQuestionnaireVersion_StatusNot(
+				"ARCHIVED", QuestionnaireVersionStatus.ARCHIVED);
 
 		return new AdminQuestionMetrics(total, asd, adhd, common, published, archived);
 	}
@@ -340,6 +346,9 @@ public class AdminQuestionService {
 	private Specification<Question> buildSpecification(String search, String category, String domain, String status) {
 		return (root, query, cb) -> {
 			List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
+
+			// Exclude superseded/archived questionnaire versions (e.g., v1 retained for historical assessments)
+			predicates.add(cb.notEqual(root.join("questionnaireVersion").get("status"), QuestionnaireVersionStatus.ARCHIVED));
 
 			// Category filter
 			if (category != null && !category.isBlank() && !category.equalsIgnoreCase("ALL")) {
@@ -410,7 +419,9 @@ public class AdminQuestionService {
 					labels.getOrDefault("en", opt.getAnswerValue()),
 					labels.getOrDefault("hi", opt.getAnswerValue()),
 					labels.getOrDefault("hi-Latn", opt.getAnswerValue()),
-					opt.getDisplayOrder());
+					opt.getDisplayOrder(),
+					opt.getSignalCategory(),
+					opt.getScoringWeight());
 			optionsByQ.computeIfAbsent(opt.getQuestion().getId(), k -> new ArrayList<>()).add(dto);
 		}
 
@@ -444,6 +455,12 @@ public class AdminQuestionService {
 						cat = "COMMON";
 					}
 
+					String exampleText = switch (lang) {
+						case "hi" -> hi != null && hi.getExampleText() != null ? hi.getExampleText() : (en != null ? en.getExampleText() : null);
+						case "hi-Latn" -> latn != null && latn.getExampleText() != null ? latn.getExampleText() : (en != null ? en.getExampleText() : null);
+						default -> en != null ? en.getExampleText() : null;
+					};
+
 					return new AdminQuestionRow(
 							q.getId(),
 							q.getCanonicalQuestionId(),
@@ -462,7 +479,15 @@ public class AdminQuestionService {
 							qOptions,
 							q.getStatus(),
 							q.getClinicalReviewStatus().name(),
-							q.getCreatedAt());
+							q.getCreatedAt(),
+							q.getMinAgeMonths(),
+							q.getMaxAgeMonths(),
+							q.isDifferential(),
+							q.isRedFlag(),
+							q.isMedicalRuleOut(),
+							q.getSettingContext(),
+							q.getInformationWeight(),
+							exampleText);
 				})
 				.toList();
 	}

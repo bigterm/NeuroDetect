@@ -49,7 +49,23 @@ public final class ConversationApiModels {
 			@Pattern(regexp = "CASST_(ASD|ADHD|COMBINED)_PARENT") String questionnaireCode,
 			@Min(1) Integer questionnaireVersion,
 			@NotBlank @Size(max = 12) String language,
-			@NotBlank @Size(max = 128) String clientRequestId) {
+			@NotBlank @Size(max = 128) String clientRequestId,
+			@Size(max = 20) String interactionMode) {
+
+		public StartConversationRequest(
+				UUID assessmentId,
+				UUID participantReference,
+				String questionnaireCode,
+				Integer questionnaireVersion,
+				String language,
+				String clientRequestId) {
+			this(assessmentId, participantReference, questionnaireCode, questionnaireVersion, language, clientRequestId, null);
+		}
+	}
+
+	public record UpdatePreferencesRequest(
+			@Size(max = 12) String language,
+			@Size(max = 20) String interactionMode) {
 	}
 
 	public record MessageRequest(
@@ -108,7 +124,26 @@ public final class ConversationApiModels {
 			CandidateAnswerView candidateAnswer,
 			long assessmentVersion,
 			UUID submissionReference,
-			boolean developmentOnly) {
+			boolean developmentOnly,
+			String interactionMode) {
+
+		public ConversationResponse(
+				UUID conversationId,
+				UUID assessmentId,
+				ConversationStatus conversationStatus,
+				String assessmentStatus,
+				String language,
+				NextAction nextAction,
+				MessageView message,
+				QuestionView question,
+				CandidateAnswerView candidateAnswer,
+				long assessmentVersion,
+				UUID submissionReference,
+				boolean developmentOnly) {
+			this(conversationId, assessmentId, conversationStatus, assessmentStatus, language,
+					nextAction, message, question, candidateAnswer, assessmentVersion,
+					submissionReference, developmentOnly, InteractionMode.TEXT_AND_AUDIO.name());
+		}
 
 		public ConversationResponse(
 				UUID conversationId,
@@ -123,7 +158,8 @@ public final class ConversationApiModels {
 				UUID submissionReference,
 				boolean developmentOnly) {
 			this(conversationId, assessmentId, conversationStatus, assessmentStatus, language,
-					nextAction, message, question, null, assessmentVersion, submissionReference, developmentOnly);
+					nextAction, message, question, null, assessmentVersion,
+					submissionReference, developmentOnly, InteractionMode.TEXT_AND_AUDIO.name());
 		}
 	}
 
@@ -139,7 +175,26 @@ public final class ConversationApiModels {
 			Instant createdAt,
 			Instant updatedAt,
 			Instant lastMessageAt,
-			Instant completedAt) {
+			Instant completedAt,
+			String interactionMode) {
+
+		public ConversationSummaryResponse(
+				UUID conversationId,
+				UUID assessmentId,
+				UUID participantReference,
+				ConversationStatus conversationStatus,
+				String assessmentStatus,
+				String language,
+				long assessmentVersion,
+				UUID submissionReference,
+				Instant createdAt,
+				Instant updatedAt,
+				Instant lastMessageAt,
+				Instant completedAt) {
+			this(conversationId, assessmentId, participantReference, conversationStatus, assessmentStatus,
+					language, assessmentVersion, submissionReference, createdAt, updatedAt,
+					lastMessageAt, completedAt, InteractionMode.TEXT_AND_AUDIO.name());
+		}
 	}
 
 	public record MessageView(
@@ -161,7 +216,19 @@ public final class ConversationApiModels {
 			int questionnaireVersion,
 			String responseFormat,
 			List<OptionView> options,
-			String contentStatus) {
+			String contentStatus,
+			String voiceReadableText,
+			String exampleText) {
+
+		public QuestionView(
+				String questionId,
+				String questionnaireCode,
+				int questionnaireVersion,
+				String responseFormat,
+				List<OptionView> options,
+				String contentStatus) {
+			this(questionId, questionnaireCode, questionnaireVersion, responseFormat, options, contentStatus, null, null);
+		}
 	}
 
 	public record OptionView(String code, String label) {

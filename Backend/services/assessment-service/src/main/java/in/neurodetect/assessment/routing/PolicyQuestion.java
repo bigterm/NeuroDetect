@@ -16,7 +16,24 @@ public record PolicyQuestion(
 		Set<PresentingConcern> activatingConcerns,
 		Map<String, String> requiredAnswers,
 		ResponseSchema responseSchema,
-		String explanationCode) {
+		String explanationCode,
+		AdaptiveMetadata adaptiveMetadata) {
+
+	public PolicyQuestion(
+			QuestionReference reference,
+			DomainCode domain,
+			int priority,
+			boolean requiredCore,
+			boolean skippable,
+			Integer minimumAgeMonths,
+			Integer maximumAgeMonths,
+			Set<PresentingConcern> activatingConcerns,
+			Map<String, String> requiredAnswers,
+			ResponseSchema responseSchema,
+			String explanationCode) {
+		this(reference, domain, priority, requiredCore, skippable, minimumAgeMonths, maximumAgeMonths,
+				activatingConcerns, requiredAnswers, responseSchema, explanationCode, null);
+	}
 
 	public boolean isEligible(AssessmentRoutingContext context) {
 		return "ELIGIBLE".equals(eligibilityCode(context));

@@ -3,7 +3,7 @@ import { BrandMark } from "@/components/ui/brand-mark";
 import { PauseIcon, PlayIcon } from "@/components/ui/icons";
 import { ThemeToggle } from "@/components/auth/ThemeToggle";
 import { AdminSelect, type SelectOption } from "@/components/admin/AdminSelect";
-import type { SupportedLanguage } from "@/types/conversation";
+import type { InteractionMode, SupportedLanguage } from "@/types/conversation";
 
 const LANGUAGE_OPTIONS: SelectOption<SupportedLanguage>[] = [
   { value: "en", label: "English (US)" },
@@ -11,8 +11,15 @@ const LANGUAGE_OPTIONS: SelectOption<SupportedLanguage>[] = [
   { value: "hi-Latn", label: "Hinglish / Roman Hindi" },
 ];
 
+const MODE_OPTIONS: SelectOption<InteractionMode>[] = [
+  { value: "TEXT_ONLY", label: "Text Only" },
+  { value: "TEXT_AND_AUDIO", label: "Text + Audio" },
+  { value: "AUDIO_ONLY", label: "Audio Only" },
+];
+
 interface ChatHeaderProps {
   language: string;
+  interactionMode?: InteractionMode;
   stage: string;
   canPause: boolean;
   canResume: boolean;
@@ -20,10 +27,12 @@ interface ChatHeaderProps {
   onPause: () => void;
   onResume: () => void;
   onLanguageRequest: (language: SupportedLanguage) => void;
+  onModeChange?: (mode: InteractionMode) => void;
 }
 
 export function ChatHeader({
   language,
+  interactionMode = "TEXT_AND_AUDIO",
   stage,
   canPause,
   canResume,
@@ -31,6 +40,7 @@ export function ChatHeader({
   onPause,
   onResume,
   onLanguageRequest,
+  onModeChange,
 }: ChatHeaderProps) {
   return (
     <header className="sticky top-0 z-30 h-[80px] border-b border-[var(--admin-border)] bg-[var(--admin-surface)] transition-colors">
@@ -86,6 +96,19 @@ export function ChatHeader({
               aria-label="Questionnaire language"
             />
           </div>
+
+          {onModeChange && (
+            <div className="hidden sm:block w-[135px]">
+              <AdminSelect<InteractionMode>
+                value={interactionMode}
+                onChange={(val) => onModeChange(val)}
+                options={MODE_OPTIONS}
+                size="sm"
+                align="right"
+                aria-label="Interaction mode"
+              />
+            </div>
+          )}
 
           {canPause && (
             <button

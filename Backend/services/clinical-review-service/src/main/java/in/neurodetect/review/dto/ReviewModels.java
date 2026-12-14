@@ -29,7 +29,35 @@ public final class ReviewModels {
 
 	public record ApproveReviewRequest(
 			String comments,
-			Long expectedVersion) {}
+			Long expectedVersion,
+			String aiPredictedCategory,
+			Double aiConfidence,
+			String doctorVerdict,
+			String doctorVerifiedCategory,
+			Boolean trainingConsentGranted,
+			String beforePdfRef,
+			String afterPdfRef,
+			List<String> topTriggerQuestionIds,
+			List<String> redFlagQuestionIds) {
+
+		public ApproveReviewRequest(String comments, Long expectedVersion) {
+			this(comments, expectedVersion, null, null, "CORRECT", null, false, null, null, List.of(), List.of());
+		}
+
+		public ApproveReviewRequest(
+				String comments,
+				Long expectedVersion,
+				String aiPredictedCategory,
+				Double aiConfidence,
+				String doctorVerdict,
+				String doctorVerifiedCategory,
+				Boolean trainingConsentGranted,
+				String beforePdfRef,
+				String afterPdfRef) {
+			this(comments, expectedVersion, aiPredictedCategory, aiConfidence, doctorVerdict,
+					doctorVerifiedCategory, trainingConsentGranted, beforePdfRef, afterPdfRef, List.of(), List.of());
+		}
+	}
 
 	public record ReturnReviewRequest(
 			@NotBlank String reason,
